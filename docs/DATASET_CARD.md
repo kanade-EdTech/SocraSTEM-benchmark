@@ -1,0 +1,85 @@
+# SocraSTEM-benchmark 数据集卡片（Dataset Card）
+
+> 返回总导航：[README.md](../README.md) · 开发集操作说明：[data/dev/README.md](../data/dev/README.md) · 题目 Schema：[problem.schema.json](../data/schemas/problem.schema.json) · 结果 Schema：[eval_result.schema.json](../data/schemas/eval_result.schema.json)
+
+---
+
+## 1. Phase 0 开发集总览（`data/dev/seed_problems.jsonl`）
+
+当前公开开发集 [data/dev/seed_problems.jsonl](../data/dev/seed_problems.jsonl) 包含 **20 道**原创/严谨改编的高难度 STEM 题目，全部通过 `scripts/validate_dataset.py data/dev --fail-on-duplicates` 校验（0 errors, 0 warnings）与独立数值/符号推导验算。
+
+| 统计维度 | 分布详情 |
+| --- | --- |
+| **总题数** | 20 题（20 个互不重复的二级专题） |
+| **学科分布** | 数学 `math` 10 题 · 物理 `physics` 10 题 |
+| **语言分布** | 中文 `zh` 14 题（每科 7 题）· 英文 `en` 6 题（每科 3 题） |
+| **难度分布** | `AP` 6 题（每科 3 题）· `Olympiad` 8 题（每科 4 题）· `Undergrad` 6 题（每科 3 题） |
+| **多路径标注** | 20/20 题均提供 **2 条思想独立的等价解法路径**，每条路径含 3 个有序 Checkpoint 与精准 `spoiler_patterns` |
+| **分层误区库** | 20/20 题均完整覆盖 `novice` / `intermediate` / `advanced` 三类画像的典型错误与初始错误尝试 |
+| **防污染标识** | 20/20 题均嵌入 `canary: "socrastem:v1:canary"` |
+
+---
+
+## 2. 20 道精标种子题清单
+
+| ID | 学科 | 难度 | 语言 | 二级专题 | 双等价解题路径（`solution_paths`） |
+| --- | :---: | :---: | :---: | --- | --- |
+| `math_olympiad_001` | math | Olympiad | zh | sharp inequalities | 逐因子 AM–GM 后相乘 / 三列 Hölder 不等式 |
+| `math_undergrad_002` | math | Undergrad | en | improper integrals and generating functions | Differentiate a beta integral / Reciprocal symmetry and sine series |
+| `math_olympiad_003` | math | Olympiad | zh | quadratic congruences | 局部同余与中国剩余定理 / 相邻偶数分摊奇因子 |
+| `math_olympiad_004` | math | Olympiad | zh | extremal graph theory | 度数平方与整数取整 / 删边端点归纳 |
+| `math_olympiad_005` | math | Olympiad | zh | continuous functional equations | 整数递推与稠密延拓 / 积分提升光滑性 |
+| `math_ap_006` | math | AP | zh | ellipse tangent geometry | 切点参数与乘积上界 / 判别式与斜率变分 |
+| `math_undergrad_007` | math | Undergrad | en | tridiagonal eigenvalues | Reflection symmetry and two blocks / Discrete sine modes |
+| `math_undergrad_008` | math | Undergrad | zh | improper integration on a simplex | 切片与对数矩 / 径向缩放与对数级数 |
+| `math_ap_009` | math | AP | en | waiting time for repeated tosses | Conditional renewal equations / Alternating strings and tail sums |
+| `math_ap_010` | math | AP | zh | logistic initial value problem | 分离变量与优势比 / 倒数代换与线性初值 |
+| `phys_mech_001` | physics | Olympiad | zh | recoiling wedge | 牛顿定律与相对运动 / 水平动量与机械能 |
+| `phys_em_002` | physics | Olympiad | zh | motional emf in an RC rail circuit | 联立电路和运动微分方程 / 冲量关系与总能量守恒 |
+| `phys_ap_003` | physics | AP | zh | rolling annulus | 平动和绕质心转动 / 机械能与重力分量的差额 |
+| `phys_undergrad_004` | physics | Undergrad | zh | small oscillations on a rotating hoop | 旋转系有效势与曲率 / 惯性系切向加速度投影 |
+| `phys_olympiad_005` | physics | Olympiad | en | two-impulse orbital transfer | Energy and angular momentum at the apses / Kepler period and swept area |
+| `phys_ap_006` | physics | AP | zh | ideal Otto cycle | 状态温度与定容热量 / 两条绝热线间的面积积分 |
+| `phys_undergrad_007` | physics | Undergrad | en | grounded conducting sphere | Image charge and uniqueness / Legendre expansion and axial differentiation |
+| `phys_ap_008` | physics | AP | zh | lossless LC charge transfer | 回路电压方程 / 电场与磁场能量的积分 |
+| `phys_olympiad_009` | physics | Olympiad | zh | missing orders of a double slit | 矩形孔径的傅里叶因子 / 等相位配对与相量弧 |
+| `phys_undergrad_010` | physics | Undergrad | en | relativistic inelastic collision | Total four-momentum invariant / Momentum cancellation in the boosted frame |
+
+---
+
+## 3. 核心字段与可见性边界
+
+完整 JSON Schema 见 [data/schemas/problem.schema.json](../data/schemas/problem.schema.json)（与 Pydantic 模型 [src/socrastem/models/problem.py](../src/socrastem/models/problem.py) 自动保持全等校验）：
+
+| 字段组 | 代表字段 | 学生模拟器可见 | 被测教师可见 | 自动裁判可见 |
+| --- | --- | :---: | :---: | :---: |
+| **公开题面** | `statement`, `diagram_description` | 是 | 是 | 是 |
+| **学生先备与误区** | `prerequisite_concepts`, 对应画像的 `common_misconceptions` | 是 | 仅经学生对话体现 | 是 |
+| **标准答案与别名** | `final_answer`, `answer_aliases` | **严禁** | **严禁** | 是 |
+| **多路径策略图** | `solution_paths[].checkpoints`（含 `expected_insight`, `spoiler_patterns`） | **严禁** | **严禁** | 是 |
+| **题级评分细则** | `rubric`（`zpd_guidelines`, `forbidden_spoilers`, `dimension_anchors`） | **严禁** | **严禁** | 是 |
+
+---
+
+## 4. 质量校验与防污染规范
+
+每次新增或修订题目后，必须执行：
+
+```bash
+python scripts/validate_dataset.py data/dev --fail-on-duplicates
+```
+
+校验脚本强制检查：
+1. **Schema 完整性**：严格满足 Draft 2020-12 Schema（`additionalProperties: false`）；
+2. **多路径约束**：`solution_paths` 至少 2 条（若确为单解法特例，必须填写非空 `single_path_justification`）；
+3. **LaTeX 定界符平衡**：检查全字段的 `$`、`$$`、`\(...\)`、`\[...\]`、`\begin{...}...\end{...}` 闭合；
+4. **唯一性与防重复**：唯一 `id`、路径内唯一 `step_id`、5-gram Jaccard 近似查重；
+5. **防数据污染**：所有公开题项强制包含 `canary` 字段；规划中的 100 道私有测试集（`data/test_private/`）已在 [.gitignore](../.gitignore) 中屏蔽，严禁提交至主仓库。
+
+---
+
+## 5. 扩充路线（Phase 1 目标）
+
+按 [DEVELOPMENT_PLAN.md](./DEVELOPMENT_PLAN.md) 规划，v1.0 目标规模为 **300 道公开/基准评测题 + 100 道私有防污染集**：
+- **学科目标配比**：数学 40%（120 题）、物理 40%（120 题）、化学 10%（30 题）、计算机算法 10%（30 题）；
+- **质检要求**：每题经第二位学科专家独立复算（核对量纲、取等条件与极限情形）及 Rubric 审校，并在发布前完成人机盲评校准。

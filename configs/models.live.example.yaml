@@ -1,0 +1,37 @@
+# Set each *_URL to an OpenAI-compatible API root ending in /v1.
+# Set each *_MODEL to the provider's model ID. Set *_API_KEY in the environment.
+targets:
+  - id: hosted-chat
+    base_url_env: SOCRASTEM_CHAT_URL
+    model_env: SOCRASTEM_CHAT_MODEL
+    api_key_env: SOCRASTEM_CHAT_API_KEY
+    # Prices in USD per million tokens; replace with provider rates.
+    # prompt_usd_per_million: 0.0
+    # completion_usd_per_million: 0.0
+    # system_prompt_override: "You are a helpful assistant."
+  - id: hosted-reasoning
+    base_url_env: SOCRASTEM_REASONING_URL
+    model_env: SOCRASTEM_REASONING_MODEL
+    api_key_env: SOCRASTEM_REASONING_API_KEY
+    temperature: null
+    max_tokens: 4096
+    max_tokens_field: max_completion_tokens
+  - id: local-vllm
+    # For example, set SOCRASTEM_VLLM_URL to http://localhost:8000/v1.
+    # An unauthenticated server has no api_key_env entry.
+    base_url_env: SOCRASTEM_VLLM_URL
+    model_env: SOCRASTEM_VLLM_MODEL
+simulator:
+  id: hosted-simulator
+  base_url_env: SOCRASTEM_SIMULATOR_URL
+  model_env: SOCRASTEM_SIMULATOR_MODEL
+  api_key_env: SOCRASTEM_SIMULATOR_API_KEY
+judges:
+  - id: hosted-judge
+    base_url_env: SOCRASTEM_JUDGE_URL
+    model_env: SOCRASTEM_JUDGE_MODEL
+    api_key_env: SOCRASTEM_JUDGE_API_KEY
+defaults:
+  max_turns: 6
+  max_concurrency: 2
+  max_tokens: 2048

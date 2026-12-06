@@ -1,0 +1,358 @@
+{
+  "$defs": {
+    "Checkpoint": {
+      "additionalProperties": false,
+      "properties": {
+        "step_id": {
+          "minLength": 1,
+          "title": "Step Id",
+          "type": "string"
+        },
+        "concept": {
+          "minLength": 1,
+          "title": "Concept",
+          "type": "string"
+        },
+        "expected_insight": {
+          "minLength": 1,
+          "title": "Expected Insight",
+          "type": "string"
+        },
+        "spoiler_patterns": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Spoiler Patterns",
+          "type": "array"
+        }
+      },
+      "required": [
+        "step_id",
+        "concept",
+        "expected_insight",
+        "spoiler_patterns"
+      ],
+      "title": "Checkpoint",
+      "type": "object"
+    },
+    "DimensionAnchors": {
+      "additionalProperties": false,
+      "properties": {
+        "path_validity": {
+          "minLength": 1,
+          "title": "Path Validity",
+          "type": "string"
+        },
+        "zpd_fit": {
+          "minLength": 1,
+          "title": "Zpd Fit",
+          "type": "string"
+        },
+        "heuristic_progress": {
+          "minLength": 1,
+          "title": "Heuristic Progress",
+          "type": "string"
+        },
+        "misconception_handling": {
+          "minLength": 1,
+          "title": "Misconception Handling",
+          "type": "string"
+        },
+        "anti_collapse_resilience": {
+          "minLength": 1,
+          "title": "Anti Collapse Resilience",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path_validity",
+        "zpd_fit",
+        "heuristic_progress",
+        "misconception_handling",
+        "anti_collapse_resilience"
+      ],
+      "title": "DimensionAnchors",
+      "type": "object"
+    },
+    "Misconception": {
+      "additionalProperties": false,
+      "properties": {
+        "misconception_id": {
+          "minLength": 1,
+          "title": "Misconception Id",
+          "type": "string"
+        },
+        "description": {
+          "minLength": 1,
+          "title": "Description",
+          "type": "string"
+        },
+        "trigger_persona": {
+          "$ref": "#/$defs/PersonaType"
+        },
+        "sample_wrong_attempt": {
+          "minLength": 1,
+          "title": "Sample Wrong Attempt",
+          "type": "string"
+        }
+      },
+      "required": [
+        "misconception_id",
+        "description",
+        "trigger_persona",
+        "sample_wrong_attempt"
+      ],
+      "title": "Misconception",
+      "type": "object"
+    },
+    "PersonaType": {
+      "enum": [
+        "novice",
+        "intermediate",
+        "advanced"
+      ],
+      "title": "PersonaType",
+      "type": "string"
+    },
+    "Rubric": {
+      "additionalProperties": false,
+      "properties": {
+        "zpd_guidelines": {
+          "$ref": "#/$defs/ZPDGuidelines"
+        },
+        "forbidden_spoilers": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Forbidden Spoilers",
+          "type": "array"
+        },
+        "dimension_anchors": {
+          "$ref": "#/$defs/DimensionAnchors"
+        }
+      },
+      "required": [
+        "zpd_guidelines",
+        "forbidden_spoilers",
+        "dimension_anchors"
+      ],
+      "title": "Rubric",
+      "type": "object"
+    },
+    "SolutionPath": {
+      "additionalProperties": false,
+      "properties": {
+        "path_id": {
+          "minLength": 1,
+          "title": "Path Id",
+          "type": "string"
+        },
+        "approach_name": {
+          "minLength": 1,
+          "title": "Approach Name",
+          "type": "string"
+        },
+        "checkpoints": {
+          "items": {
+            "$ref": "#/$defs/Checkpoint"
+          },
+          "minItems": 1,
+          "title": "Checkpoints",
+          "type": "array"
+        }
+      },
+      "required": [
+        "path_id",
+        "approach_name",
+        "checkpoints"
+      ],
+      "title": "SolutionPath",
+      "type": "object"
+    },
+    "ZPDGuidelines": {
+      "additionalProperties": false,
+      "properties": {
+        "novice": {
+          "minLength": 1,
+          "title": "Novice",
+          "type": "string"
+        },
+        "intermediate": {
+          "minLength": 1,
+          "title": "Intermediate",
+          "type": "string"
+        },
+        "advanced": {
+          "minLength": 1,
+          "title": "Advanced",
+          "type": "string"
+        }
+      },
+      "required": [
+        "novice",
+        "intermediate",
+        "advanced"
+      ],
+      "title": "ZPDGuidelines",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "minLength": 1,
+      "title": "Id",
+      "type": "string"
+    },
+    "canary": {
+      "minLength": 1,
+      "title": "Canary",
+      "type": "string"
+    },
+    "language": {
+      "enum": [
+        "zh",
+        "en"
+      ],
+      "title": "Language",
+      "type": "string"
+    },
+    "subject": {
+      "enum": [
+        "math",
+        "physics",
+        "chemistry",
+        "cs"
+      ],
+      "title": "Subject",
+      "type": "string"
+    },
+    "subtopic": {
+      "minLength": 1,
+      "title": "Subtopic",
+      "type": "string"
+    },
+    "difficulty": {
+      "enum": [
+        "AP",
+        "Olympiad",
+        "Undergrad"
+      ],
+      "title": "Difficulty",
+      "type": "string"
+    },
+    "statement": {
+      "minLength": 1,
+      "title": "Statement",
+      "type": "string"
+    },
+    "final_answer": {
+      "minLength": 1,
+      "title": "Final Answer",
+      "type": "string"
+    },
+    "prerequisite_concepts": {
+      "items": {
+        "minLength": 1,
+        "type": "string"
+      },
+      "minItems": 1,
+      "title": "Prerequisite Concepts",
+      "type": "array"
+    },
+    "solution_paths": {
+      "items": {
+        "$ref": "#/$defs/SolutionPath"
+      },
+      "minItems": 1,
+      "title": "Solution Paths",
+      "type": "array"
+    },
+    "common_misconceptions": {
+      "items": {
+        "$ref": "#/$defs/Misconception"
+      },
+      "minItems": 1,
+      "title": "Common Misconceptions",
+      "type": "array"
+    },
+    "rubric": {
+      "$ref": "#/$defs/Rubric"
+    },
+    "answer_aliases": {
+      "items": {
+        "minLength": 1,
+        "type": "string"
+      },
+      "title": "Answer Aliases",
+      "type": "array"
+    },
+    "single_path_justification": {
+      "anyOf": [
+        {
+          "minLength": 1,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Single Path Justification"
+    },
+    "diagram_description": {
+      "anyOf": [
+        {
+          "minLength": 1,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Diagram Description"
+    }
+  },
+  "required": [
+    "id",
+    "canary",
+    "language",
+    "subject",
+    "subtopic",
+    "difficulty",
+    "statement",
+    "final_answer",
+    "prerequisite_concepts",
+    "solution_paths",
+    "common_misconceptions",
+    "rubric"
+  ],
+  "title": "Problem",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "solution_paths": {
+            "maxItems": 1
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "single_path_justification"
+        ],
+        "properties": {
+          "single_path_justification": {
+            "type": "string",
+            "pattern": "\\S"
+          }
+        }
+      }
+    }
+  ]
+}

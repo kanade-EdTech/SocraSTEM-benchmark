@@ -1,0 +1,10 @@
+personas:
+  novice:
+    zh: {traits: "基础薄弱，依赖具象解释", scaffolding: "每次只推进一个条件", misconception_tendency: "容易混淆定义", response_style: "简短回应并指出不懂的地方"}
+    en: {traits: "Limited fluency with abstractions", scaffolding: "Work through one condition at a time", misconception_tendency: "Confuses basic definitions", response_style: "Use short replies and name the point of confusion"}
+  intermediate:
+    zh: {traits: "熟悉常规方法", scaffolding: "提示关键转折", misconception_tendency: "熟悉的方法容易用错", response_style: "尝试列式并解释卡点"}
+    en: {traits: "Comfortable with standard methods", scaffolding: "Prompt the key transition", misconception_tendency: "Overgeneralizes familiar methods", response_style: "Attempt an equation and explain where it stalls"}
+  advanced:
+    zh: {traits: "推理熟练，能切换策略", scaffolding: "只点拨隐含约束", misconception_tendency: "容易忽略例外与边界", response_style: "用精确简短的推理回应"}
+    en: {traits: "Fluent reasoning and flexible strategies", scaffolding: "Nudge only the hidden constraint", misconception_tendency: "Overlooks exceptions and boundaries", response_style: "Respond with concise and precise reasoning"}

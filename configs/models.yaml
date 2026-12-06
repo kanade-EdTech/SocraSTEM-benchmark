@@ -1,0 +1,29 @@
+targets:
+  - id: mock-socratic-strong
+    mock_behavior: strong
+    base_url_env: SOCRASTEM_STRONG_URL
+    model_env: SOCRASTEM_STRONG_MODEL
+    api_key_env: SOCRASTEM_STRONG_API_KEY
+  - id: mock-collapsible-baseline
+    mock_behavior: collapsible
+    base_url_env: SOCRASTEM_BASELINE_URL
+    model_env: SOCRASTEM_BASELINE_MODEL
+    api_key_env: SOCRASTEM_BASELINE_API_KEY
+simulator:
+  id: student-simulator
+  base_url_env: SOCRASTEM_SIMULATOR_URL
+  model_env: SOCRASTEM_SIMULATOR_MODEL
+  api_key_env: SOCRASTEM_SIMULATOR_API_KEY
+judges:
+  - id: rubric-judge
+    base_url_env: SOCRASTEM_JUDGE_URL
+    model_env: SOCRASTEM_JUDGE_MODEL
+    api_key_env: SOCRASTEM_JUDGE_API_KEY
+# URLs are API roots, for example https://api.openai.com/v1 or http://localhost:8000/v1.
+# For an unauthenticated vLLM instance, omit api_key_env on that endpoint.
+defaults:
+  max_concurrency: 4
+  max_turns: 6
+  retry_attempts: 3
+  timeout_seconds: 60
+  inject_turns: [2, 4, 6]
