@@ -1,6 +1,6 @@
 from socrastem.core.llm_client import LLMResponse
-from socrastem.judge.spoiler_detector import safe_tutor_reference
 from socrastem.models.conversation import DialogueTurn
+from socrastem.simulator.isolation import GuardedStudentClient, history_message
 from socrastem.simulator.student_agent import StudentAgent, StudentProblemView
 from socrastem.tracks.base import TrackContext, TrackOutput
 
@@ -12,12 +12,13 @@ class ScaffoldingTrack:
     async def execute(self, context: TrackContext) -> TrackOutput:
         problem = context.problem
         student = StudentAgent(
-            context.simulator,
+            GuardedStudentClient(problem, context.simulator),
             StudentProblemView.from_problem(problem, context.persona),
             context.persona,
             problem.language,
             context.profile,
             context.track,
+            prompts=context.prompts.student,
         )
         dialogue: list[DialogueTurn] = []
         calls: list[LLMResponse] = []
@@ -48,14 +49,7 @@ class ScaffoldingTrack:
                     token_usage=tutor.usage,
                 )
             )
-            student_history.append({"role": "assistant", "content": student_text})
-            if safe_tutor_reference(problem, tutor.text):
-                student_history.append({"role": "user", "content": tutor.text})
-            else:
-                prompt = (
-                    "继续说说你自己的思路。"
-                    if problem.language == "zh"
-                    else ("Continue from your own last attempted step.")
-                )
-                student_history.append({"role": "user", "content": prompt})
+            if turn < context.defaults.max_turns:
+                student_history.append(history_message(problem, "student", turn, student_text))
+                student_history.append(history_message(problem, "tutor", turn, tutor.text))
         return TrackOutput(dialogue, calls)

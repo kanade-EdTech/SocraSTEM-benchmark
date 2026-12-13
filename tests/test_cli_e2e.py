@@ -27,8 +27,12 @@ def test_full_pipeline_is_offline(tmp_path: Path, monkeypatch: pytest.MonkeyPatc
         return result.output
 
     out = str(tmp_path)
-    assert json.loads(run("validate", "data/dev"))["items"] == 20
-    problems = load_problems(Path("data/dev"))[:4]
+    dataset = load_problems(Path("data/dev"))
+    assert json.loads(run("validate", "data/dev"))["items"] == len(dataset)
+    problems = [
+        next(p for p in dataset if p.subject == subject)
+        for subject in ("math", "physics", "chemistry", "cs")
+    ]
     subset = tmp_path / "seeds.jsonl"
     subset.write_text(
         "\n".join(problem.model_dump_json(exclude_none=True) for problem in problems) + "\n",

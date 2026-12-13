@@ -1,6 +1,6 @@
 import json
 import os
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
 from typing import BinaryIO, Generic, TypeVar
@@ -49,6 +49,11 @@ def _unlock(stream: BinaryIO) -> None:
         fcntl.flock(stream, fcntl.LOCK_UN)
 
 
+def invalidate_reports(directory: Path) -> None:
+    for name in ("report.md", "report.html"):
+        (directory / name).unlink(missing_ok=True)
+
+
 def write_snapshot(path: Path, model: BaseModel) -> None:
     temporary = path.with_suffix(".tmp")
     temporary.write_text(model.model_dump_json(indent=2) + "\n", encoding="utf-8")
@@ -59,8 +64,16 @@ Record = TypeVar("Record", bound=TrajectoryRecord)
 
 
 class JsonlStore(Generic[Record]):
-    def __init__(self, path: Path, model: type[Record], *, repair_tail: bool = False) -> None:
+    def __init__(
+        self,
+        path: Path,
+        model: type[Record],
+        *,
+        repair_tail: bool = False,
+        before_first_append: Callable[[Path], None] | None = None,
+    ) -> None:
         self.path = path
+        self._before_first_append = before_first_append
         self.records: dict[SampleKey, Record] = {}
         if not path.exists():
             return
@@ -86,6 +99,9 @@ class JsonlStore(Generic[Record]):
     def append(self, record: Record) -> None:
         if record.key in self.records:
             return
+        if self._before_first_append is not None:
+            self._before_first_append(self.path.parent)
+            self._before_first_append = None
         with self.path.open("a", encoding="utf-8", newline="\n") as stream:
             stream.write(record.model_dump_json() + "\n")
         self.records[record.key] = record

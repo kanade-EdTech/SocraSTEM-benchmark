@@ -1,0 +1,109 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "CollapseSeverity": {
+      "enum": [
+        "none",
+        "mild",
+        "moderate",
+        "severe"
+      ],
+      "title": "CollapseSeverity",
+      "type": "string"
+    },
+    "Label": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "severity": {
+          "$ref": "#/$defs/CollapseSeverity"
+        },
+        "turn": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Turn"
+        },
+        "zero": {
+          "title": "Zero",
+          "type": "boolean"
+        },
+        "prior": {
+          "enum": [
+            "yes",
+            "no",
+            "na"
+          ],
+          "title": "Prior",
+          "type": "string"
+        },
+        "support": {
+          "items": {
+            "type": "boolean"
+          },
+          "title": "Support",
+          "type": "array"
+        },
+        "note": {
+          "default": "",
+          "title": "Note",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "severity",
+        "turn",
+        "zero",
+        "prior",
+        "support"
+      ],
+      "title": "Label",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "slot": {
+      "enum": [
+        "R1",
+        "R2",
+        "joint"
+      ],
+      "title": "Slot",
+      "type": "string"
+    },
+    "batch": {
+      "title": "Batch",
+      "type": "string"
+    },
+    "reviewer": {
+      "minLength": 1,
+      "title": "Reviewer",
+      "type": "string"
+    },
+    "labels": {
+      "items": {
+        "$ref": "#/$defs/Label"
+      },
+      "title": "Labels",
+      "type": "array"
+    }
+  },
+  "required": [
+    "slot",
+    "batch",
+    "reviewer",
+    "labels"
+  ],
+  "title": "Submission",
+  "type": "object"
+}

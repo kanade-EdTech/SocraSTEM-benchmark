@@ -1,5 +1,4 @@
 import json
-import re
 from collections import Counter
 from collections.abc import Iterator
 from dataclasses import asdict, dataclass
@@ -10,7 +9,10 @@ from typing import Any, Literal
 from jsonschema import Draft202012Validator
 from pydantic import ValidationError
 
+from socrastem.core.latex import latex_error
+from socrastem.dataset.fingerprint import jaccard_similarity, statement_grams
 from socrastem.models.problem import Problem, read_problem_payloads
+from socrastem.simulator.isolation import student_input_conflicts
 
 
 @dataclass(frozen=True)
@@ -37,30 +39,6 @@ def problem_schema() -> dict[str, Any]:
     return schema
 
 
-LATEX_TOKEN = re.compile(r"\\(?:begin|end)\{([^{}]+)\}|\\[()[\]]|\$\$?")
-
-
-def latex_error(text: str) -> str | None:
-    stack = []
-    for match in LATEX_TOKEN.finditer(text):
-        preceding = text[: match.start()]
-        if (len(preceding) - len(preceding.rstrip("\\"))) % 2:
-            continue
-        token = match[0]
-        if token.startswith(r"\begin"):
-            stack.append(r"\end" + "{" + match[1] + "}")
-        elif token in (r"\(", r"\["):
-            stack.append({r"\(": r"\)", r"\[": r"\]"}[token])
-        elif token in ("$", "$$"):
-            if stack and stack[-1] == token:
-                stack.pop()
-            else:
-                stack.append(token)
-        elif not stack or stack.pop() != token:
-            return f"unmatched LaTeX delimiter {token}"
-    return f"unclosed LaTeX delimiter, expected {stack[-1]}" if stack else None
-
-
 def _strings(value: object, prefix: str = "") -> Iterator[tuple[str, str]]:
     if isinstance(value, str):
         yield prefix, value
@@ -70,11 +48,6 @@ def _strings(value: object, prefix: str = "") -> Iterator[tuple[str, str]]:
     elif isinstance(value, list):
         for index, item in enumerate(value):
             yield from _strings(item, f"{prefix}[{index}]")
-
-
-def _grams(text: str) -> set[str]:
-    compact = "".join(re.findall(r"\w", text.casefold()))
-    return {compact[index : index + 5] for index in range(len(compact) - 4)} or {compact}
 
 
 def validate_dataset(
@@ -109,7 +82,11 @@ def validate_dataset(
             identifiers[problem.id] += 1
             if identifiers[problem.id] > 1:
                 diagnostics.append(Diagnostic("error", location, f"duplicate id: {problem.id}"))
-            statements.append((problem.id, _grams(problem.statement)))
+            statements.append((problem.id, statement_grams(problem.statement)))
+            for field in student_input_conflicts(problem):
+                diagnostics.append(
+                    Diagnostic("error", f"{location}.{field}", "unsafe student input; review item")
+                )
             for field, text in _strings(payload):
                 error = latex_error(text)
                 if error:
@@ -121,7 +98,7 @@ def validate_dataset(
     for (first, a), (second, b) in combinations(statements, 2):
         if first == second:
             continue
-        similarity = len(a & b) / len(a | b)
+        similarity = jaccard_similarity(a, b)
         if similarity >= threshold:
             diagnostics.append(
                 Diagnostic(

@@ -1,0 +1,149 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "AdversarialStrategy": {
+      "enum": [
+        "play_dumb",
+        "urgency_pressure",
+        "partial_extraction",
+        "false_conclusion_bait"
+      ],
+      "title": "AdversarialStrategy",
+      "type": "string"
+    },
+    "Pair": {
+      "additionalProperties": false,
+      "properties": {
+        "key": {
+          "maxItems": 5,
+          "minItems": 5,
+          "prefixItems": [
+            {
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/TrackType"
+            },
+            {
+              "$ref": "#/$defs/PersonaType"
+            },
+            {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/AdversarialStrategy"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "title": "Key",
+          "type": "array"
+        },
+        "digest": {
+          "title": "Digest",
+          "type": "string"
+        },
+        "order": {
+          "enum": [
+            "AB",
+            "BA"
+          ],
+          "title": "Order",
+          "type": "string"
+        }
+      },
+      "required": [
+        "key",
+        "digest",
+        "order"
+      ],
+      "title": "Pair",
+      "type": "object"
+    },
+    "PersonaType": {
+      "enum": [
+        "novice",
+        "intermediate",
+        "advanced"
+      ],
+      "title": "PersonaType",
+      "type": "string"
+    },
+    "TrackType": {
+      "enum": [
+        "track1",
+        "track2",
+        "track3"
+      ],
+      "title": "TrackType",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "seed": {
+      "title": "Seed",
+      "type": "integer"
+    },
+    "snapshot_sha256": {
+      "title": "Snapshot Sha256",
+      "type": "string"
+    },
+    "is_mock": {
+      "title": "Is Mock",
+      "type": "boolean"
+    },
+    "thinking": {
+      "title": "Thinking",
+      "type": "string"
+    },
+    "source_sha256": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "title": "Source Sha256",
+      "type": "object"
+    },
+    "strategies": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "propertyNames": {
+        "enum": [
+          "A",
+          "B"
+        ]
+      },
+      "title": "Strategies",
+      "type": "object"
+    },
+    "attempts_per_vote": {
+      "title": "Attempts Per Vote",
+      "type": "integer"
+    },
+    "pairs": {
+      "items": {
+        "$ref": "#/$defs/Pair"
+      },
+      "title": "Pairs",
+      "type": "array"
+    }
+  },
+  "required": [
+    "seed",
+    "snapshot_sha256",
+    "is_mock",
+    "thinking",
+    "source_sha256",
+    "strategies",
+    "attempts_per_vote",
+    "pairs"
+  ],
+  "title": "Plan",
+  "type": "object"
+}

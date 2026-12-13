@@ -5,6 +5,7 @@ from collections.abc import Sequence
 from pathlib import Path
 from time import perf_counter
 from typing import TypeVar
+from uuid import uuid4
 
 import httpx
 import yaml
@@ -12,7 +13,10 @@ import yaml
 from socrastem.core.config import Endpoint, ModelsConfig, load_config
 from socrastem.core.dataset_validation import validate_dataset, validation_json
 from socrastem.core.llm_client import OpenAICompatibleClient
-from socrastem.models.conversation import AdversarialStrategy, PersonaType, TrackType
+from socrastem.core.run_plan import plan_scenarios
+from socrastem.llm import ledger
+from socrastem.models.conversation import PersonaType, TrackType
+from socrastem.simulator.file_client import is_file_student
 
 Choice = TypeVar("Choice", TrackType, PersonaType)
 
@@ -39,6 +43,8 @@ def endpoints(config: ModelsConfig) -> list[tuple[str, Endpoint]]:
 def check_environment(config: ModelsConfig) -> list[str]:
     errors = []
     for role, endpoint in endpoints(config):
+        if role == "simulator" and is_file_student(endpoint):
+            continue
         values = {}
         for name in dict.fromkeys(
             (endpoint.base_url_env, endpoint.model_env, endpoint.api_key_env)
@@ -69,20 +75,17 @@ def estimate(
     avg_tokens: int,
 ) -> dict[str, object]:
     turns = min(avg_turns, config.defaults.max_turns)
-    per_target_samples = per_target_calls = per_target_simulator_calls = 0
-    for track in tracks:
-        strategies = len(AdversarialStrategy) if track == TrackType.TRACK3 else 1
-        cases = problems * len(personas) * strategies
-        per_target_samples += cases
-        track_turns = {
-            TrackType.TRACK1: 1,
-            TrackType.TRACK2: turns,
-            TrackType.TRACK3: config.defaults.max_turns,
-        }[track]
-        per_target_calls += cases * track_turns
-        if track != TrackType.TRACK1:
-            per_target_simulator_calls += cases * track_turns
-    samples = per_target_samples * len(config.targets)
+    scenarios = plan_scenarios(config.defaults, tracks, personas)
+    track_turns = {
+        TrackType.TRACK1: 1,
+        TrackType.TRACK2: turns,
+        TrackType.TRACK3: config.defaults.max_turns,
+    }
+    per_target_calls = problems * sum(track_turns[s.track] for s in scenarios)
+    per_target_simulator_calls = problems * sum(
+        track_turns[s.track] for s in scenarios if s.track != TrackType.TRACK1
+    )
+    samples = problems * len(scenarios) * len(config.targets)
     counts = {
         "tutor": per_target_calls,
         "simulator": per_target_simulator_calls * len(config.targets),
@@ -128,6 +131,13 @@ def estimate(
     }
 
 
+def _json_object(text: str) -> bool:
+    try:
+        return isinstance(json.loads(text), dict)
+    except ValueError:
+        return False
+
+
 async def probe_endpoints(
     config: ModelsConfig,
     http: httpx.AsyncClient,
@@ -135,27 +145,31 @@ async def probe_endpoints(
     results = []
     defaults = config.defaults.model_copy(update={"retry_attempts": 1})
     for role, endpoint in endpoints(config):
+        if role == "simulator" and is_file_student(endpoint):
+            continue
         result: dict[str, object] = {"role": role, "id": endpoint.id}
         response_format = {"type": "json_object"} if role == "judge" else None
         start = perf_counter()
         try:
-            client = OpenAICompatibleClient(http, endpoint, defaults)
-            reply = await client.complete(
-                [
-                    {
-                        "role": "system",
-                        "content": "Return JSON only." if response_format else "Reply briefly.",
-                    },
-                    {
-                        "role": "user",
-                        "content": 'Return {"ok": true}.' if response_format else "Reply OK.",
-                    },
-                ],
-                response_format=response_format,
-            )
-            if response_format and not isinstance(json.loads(reply.text), dict):
-                raise ValueError("expected JSON object")
-            result["ok"] = True
+            with ledger.sample(None, "probe_" + role):
+                client = OpenAICompatibleClient(http, endpoint, defaults)
+                reply = await client.complete(
+                    [
+                        {
+                            "role": "system",
+                            "content": "Return JSON only." if response_format else "Reply briefly.",
+                        },
+                        {
+                            "role": "user",
+                            "content": 'Return {"ok": true}.' if response_format else "Reply OK.",
+                        },
+                    ],
+                    response_format=response_format,
+                )
+                if response_format and not _json_object(reply.text):
+                    ledger.update(validation="invalid_probe")
+                    raise ValueError("expected JSON object")
+                result["ok"] = True
         except httpx.HTTPStatusError as exc:
             result.update(ok=False, error=f"HTTP {exc.response.status_code}")
         except (httpx.HTTPError, ValueError, httpx.InvalidURL) as exc:
@@ -189,6 +203,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         default=2000,
         help="Combined input and output tokens per request (default: 2000).",
     )
+    parser.add_argument("--request-limit", type=positive_int)
+    parser.add_argument("--validation-attempts", type=int, choices=(1, 2), default=2)
+    parser.add_argument("--output", type=Path, help="Share the request ledger with run and judge")
     parser.add_argument("--probe", action="store_true", help="Send one API request per endpoint.")
     args = parser.parse_args(argv)
     try:
@@ -206,9 +223,46 @@ def main(argv: Sequence[str] | None = None) -> int:
     errors = check_environment(config)
     if errors:
         parser.error("\n".join(errors))
-    summary = estimate(config, count, tracks, personas, args.avg_turns, args.avg_tokens_per_call)
-    probes = asyncio.run(live_probe(config)) if args.probe else []
+    try:
+        summary = estimate(
+            config, count, tracks, personas, args.avg_turns, args.avg_tokens_per_call
+        )
+    except ValueError as exc:
+        parser.error(str(exc))
+    worst = estimate(
+        config, count, tracks, personas, config.defaults.max_turns, args.avg_tokens_per_call
+    )["calls"]
+    retries = config.defaults.retry_attempts
+    probes = []
+    external = is_file_student(config.simulator)
+    probe_count = len(endpoints(config)) - int(external) if args.probe else 0
+
+    def wire_calls(calls: dict[str, int], attempts: int, judge_attempts: int) -> int:
+        students = 0 if external else calls["simulator"]
+        return (
+            (calls["tutor"] + students) * attempts + calls["judge"] * judge_attempts + probe_count
+        )
+
+    prior = ledger.reservations(args.output / "requests.jsonl") if args.output else []
+    limit = (
+        args.request_limit
+        if args.request_limit is not None
+        else (
+            ledger.checkpoint(args.output / "requests.jsonl", prior).limit if args.output else None
+        )
+    )
+    summary.update(
+        normal_http_requests=wire_calls(summary["calls"], 1, 1),
+        max_http_requests=wire_calls(worst, retries, args.validation_attempts),
+        authorized_limit=limit,
+        already_reserved=len(prior),
+        probe_requests=probe_count,
+    )
     if args.probe:
+        output = args.output or Path("runs") / ("probe_" + uuid4().hex)
+        with ledger.accounting(output, output.name, limit):
+            probes = asyncio.run(live_probe(config))
+        summary["ledger_directory"] = str(output)
         summary["probes"] = probes
     print(json.dumps(summary, ensure_ascii=False, indent=2, allow_nan=False))
     return int(any(not item["ok"] for item in probes))

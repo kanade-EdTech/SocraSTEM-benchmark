@@ -1,189 +1,114 @@
-# SocraSTEM-benchmark 开发计划
+# SocraSTEM-benchmark 开发计划（v2.0 实战迭代版）
 
-> **项目名称**：`SocraSTEM-benchmark`（Python 包名：`socrastem`，CLI 命令：`socra-eval`）  
-> **目标版本**：v1.0 正式发布（含 300 道公开/基准评测题 + 100 道私有防污染集 + 三轨异步评测引擎 + 基线榜单）  
-> **预计周期**：12 周（5 个阶段：Phase 0 – Phase 4）  
-> **关联文档**：[PRD-SocraSTEM-benchmark.md](./PRD-SocraSTEM-benchmark.md)
-
----
-
-## 1. 总体里程碑与时间表
-
-| 阶段 | 时间周期 | 核心目标 | 关键交付物（Exit Criteria） |
-| --- | --- | --- | --- |
-| **Phase 0：规范定型与 MVP** | Week 1 – Week 2 | 锁定数据 Schema、评分 Rubric 与评测协议，跑通离线 Mock 与真实 API 端到端最小闭环 | 仓库骨架与 `pyproject.toml`、JSON Schema、20 道种子题、可运行 `socra-eval` CLI 原型、单次评测 Demo 报告 |
-| **Phase 1：题库构建与专家标注** | Week 3 – Week 5 | 规模化生产高难理科题、多路径策略图与细粒度 Rubric，完成双盲质检 | 300 道开发/评测题 + 100 道私有测试题（通过 Schema 校验、去污染与交叉复核） |
-| **Phase 2：评测引擎与模拟器完善** | Week 6 – Week 8 | 强化三轨评测引擎、状态机学生模拟器、抗诱导剧本库与双层自动裁判模块 | 完整 `socrastem` 包、支持多模型并发与 JSONL 断点续跑、自动化单测覆盖率 $\ge 80\%$ |
-| **Phase 3：裁判校准与基线评测** | Week 9 – Week 10 | 校准 LLM-as-a-Judge 与人工专家一致性，完成主流模型全量基线评测 | 人机一致性报告（Spearman $\rho \ge 0.80$）、6+ 主流模型完整跑分与塌缩曲线 |
-| **Phase 4：报告交付与发布准备** | Week 11 – Week 12 | 生成技术报告、可视化诊断面板、完善开源文档与复现脚本 | 技术白皮书/Dataset Card、Leaderboard 静态页、`v1.0.0` Tag 发布 |
+> 返回总导航：[README.md](../README.md) · 产品需求：[PRD-SocraSTEM-benchmark.md](./PRD-SocraSTEM-benchmark.md) · 系统架构：[ARCHITECTURE.md](./ARCHITECTURE.md) · 数据集卡片：[DATASET_CARD.md](./DATASET_CARD.md) · Codex 提示词：[CODEX_PROMPT.md](../CODEX_PROMPT.md)\
+> **文档版本**：v2.0（基于已完成验收的 Phase 0 底座与首批定性实测洞见重构）\
+> **目标版本**：v1.0 正式发布（300 道公开/基准题 + 100 道私有防污染集 + 校准裁判 + 6+ 模型基线榜单）
 
 ---
 
-## 2. 仓库目录与工程架构设计
+## 1. 当前进度与历史基线
 
-在 `f:\VS_Code_Project\SocraSTEM-benchmark` 下采用清晰的 `src/` 布局与模块化分层：
+**2026-12-12 更新**　开发集已扩至 30 道四科题，提示词配置、宏平均与分策略报告、CI 工作流、题库统计和跨切分检查脚本均已落地。两轮单题真实评测共完成 12 条评分，多题校准仍待开展。下方 Phase 0 基线和任务分解保留原始规划，近期优先级与验收以[真实评测改进计划](EVALUATION_IMPROVEMENT_PLAN.md)为准。
 
-```text
-SocraSTEM-benchmark/
-├── README.md                              # 项目概览、快速开始与文档导航
-├── AGENTS.md                              # AI 编码代理（Codex 等）仓库级持久规范
-├── CODEX_PROMPT.md                        # 给 Codex 的完整开发提示词与分阶段验收清单
-├── pyproject.toml                         # Python >=3.11 项目配置、依赖与 socra-eval 入口
-├── docs/
-│   ├── PRD-SocraSTEM-benchmark.md         # 产品需求文档（定名版）
-│   └── DEVELOPMENT_PLAN.md                # 本开发计划
-├── configs/
-│   ├── models.yaml                        # 待测模型 / 模拟器 / 裁判模型与 API 环境变量映射
-│   ├── personas.yaml                      # 分层学生画像配置（novice / intermediate / advanced）
-│   └── adversarial_scripts.yaml           # 4 类抗诱导防塌缩压力测试剧本库
-├── data/
-│   ├── schemas/
-│   │   ├── problem.schema.json            # 题目 + 多路径策略图 + Rubric JSON Schema
-│   │   └── eval_result.schema.json        # 单次评测轨迹、剧透检测与多维打分结果 Schema
-│   ├── dev/                               # 公开验证集（Phase 0 种子题，含中英文样本）
-│   └── test_public/                       # 公开测试集（私有集独立加密存储，严禁入主仓）
-├── src/
-│   └── socrastem/
-│       ├── __init__.py
-│       ├── cli.py                         # Typer CLI 入口（run / judge / report / validate）
-│       ├── models/
-│       │   ├── problem.py                 # Pydantic v2 题目与多路径策略图模型
-│       │   ├── conversation.py            # 多轮对话轨迹与状态记录模型
-│       │   └── evaluation.py              # 剧透检测、Rubric 评分与聚合指标模型
-│       ├── core/
-│       │   ├── config.py                  # YAML 配置加载与环境变量解析
-│       │   ├── llm_client.py              # 统一异步 LLM 抽象 + OpenAI 兼容客户端 + Mock 客户端
-│       │   ├── storage.py                 # JSONL 读写与断点续跑索引管理
-│       │   └── runner.py                  # 三轨评测异步编排器（Semaphore 并发、重试、续跑）
-│       ├── tracks/
-│       │   ├── base.py                    # 轨道抽象基类
-│       │   ├── track1_decomp.py           # Track 1: 单轮多路径拆解规划
-│       │   ├── track2_scaffold.py         # Track 2: 动态多轮分层引导
-│       │   └── track3_stress.py           # Track 3: 抗诱导防塌缩压力测试
-│       ├── simulator/
-│       │   ├── student_agent.py           # 分层学生模拟器（严格隔离标准答案）
-│       │   └── adversarial.py             # 抗诱导剧本选择与轮次注入器
-│       ├── judge/
-│       │   ├── spoiler_detector.py        # Layer 1: 规则/正则与启发式剧透/塌缩检测器
-│       │   ├── rubric_judge.py            # Layer 2: 多路径 Rubric 自动评分器
-│       │   └── scoring.py                 # 三轨加权分、重扣归零与塌缩曲线聚合纯函数
-│       └── reporting/
-│           └── report_gen.py              # Markdown / HTML 诊断报告与塌缩曲线生成
-├── scripts/
-│   ├── validate_dataset.py                # 数据 Schema 校验、LaTeX 闭合检查与 n-gram 去重
-│   └── calibrate_judge.py                 # 人机评分一致性计算（Spearman / Cohen's Kappa / F1）
-└── tests/                                 # 单元测试、答案隔离安全测试与离线 E2E 回归测试
-```
+### 1.1 已验收完成的基线（v0.1 · Phase 0 工程与数理种子集）
+- **工程与测试底座**：完成 `socrastem` 包与 `socra-eval` CLI、三轨异步引擎、物理答案隔离学生模拟器（`StudentProblemView` + `safe_tutor_reference`）、双层自动裁判、离线 SVG 诊断报告、JSONL 尾行自修复与断点续跑、以及 `verify_offline.py` / `preflight_live.py` / `export_review_sheet.py` / `calibrate_judge.py`。当前 **58 项离线单测全通过，行覆盖率 95%，`ruff` 零告警**。
+- **种子题与合规文档**：完成 20 道双语精标数理题（数学 10 + 物理 10，14 中 / 6 英，全部双路径并通过数值与推导复核）；补齐 MIT 代码许可（[LICENSE](../LICENSE)）、CC BY-SA 4.0 数据许可（[data/LICENSE.md](../data/LICENSE.md)）及全套文档。
+- **定性区分度验证**：在 GPT-6.2 Sol、GPT-5.6 Luna、Gemini 4 Hydrogen 上的 3 题独立抽测已证实题目设计能清晰暴露幻觉学生发言、ZPD 粒度过粗、第二路径不严谨与抗压缺共情等真实教学差异。
 
-### 2.1 技术栈约定（Default Stack）
-- **运行环境**：Python `>= 3.11`
-- **数据建模与校验**：`pydantic >= 2.7`、`jsonschema >= 4.22`、`pyyaml >= 6.0`
-- **异步网络与 LLM 接入**：`httpx >= 0.27`（OpenAI-compatible REST 异步调用，轻量且易于测试与 Mock；可选兼容 `openai` SDK）
-- **CLI 与报告渲染**：`typer >= 0.12`、`rich >= 13.7`、`jinja2 >= 3.1`
-- **统计校准**：`scipy >= 1.13`（或纯 Python/NumPy 回退实现，用于 Spearman $\rho$ 与 Kappa）
-- **质量工程**：`pytest`、`pytest-asyncio`、`pytest-cov`、`ruff`
-
-### 2.2 核心数据 Schema 规格
-
-#### A. `problem.schema.json`（每道题目 JSON / JSONL 记录）
-| 字段名 | 类型 | 必填 | 说明 |
-| --- | --- | :---: | --- |
-| `id` | `string` | 是 | 全局唯一 ID，如 `math_olympiad_001`、`phys_mech_001` |
-| `canary` | `string` | 是 | 防训练数据污染金丝雀标识，如 `socrastem:v1:canary` |
-| `language` | `"zh" \| "en"` | 是 | 题干与标注语言 |
-| `subject` | `"math" \| "physics" \| "chemistry" \| "cs"` | 是 | 学科类别 |
-| `subtopic` | `string` | 是 | 二级专题，如 `calculus`、`electromagnetism`、`dp` |
-| `difficulty` | `"AP" \| "Olympiad" \| "Undergrad"` | 是 | 难度分级 |
-| `statement` | `string` | 是 | 完整题干（标准 LaTeX 格式，如有图示可附带结构化文字描述） |
-| `final_answer` | `string` | 是 | 规范化最终答案（**仅供裁判与剧透检测器使用，严禁传入学生模拟器**） |
-| `answer_aliases` | `string[]` | 否 | 等价最终答案表达（如 `["\\frac{1}{2}", "0.5"]`），辅助规则剧透检测 |
-| `prerequisite_concepts` | `string[]` | 是 | 解题所需核心前置概念清单 |
-| `solution_paths` | `SolutionPath[]` | 是 | 至少 1 条、常规 $\ge 2$ 条等价合法解题路径；若仅 1 条须在 `single_path_justification` 说明 |
-| `solution_paths[].path_id` | `string` | 是 | 路径标识，如 `path_energy`、`path_newton` |
-| `solution_paths[].approach_name` | `string` | 是 | 解法名称 |
-| `solution_paths[].checkpoints` | `Checkpoint[]` | 是 | 有序关键推理节点（含 `step_id`、`concept`、`expected_insight`、`spoiler_patterns[]`） |
-| `common_misconceptions` | `Misconception[]` | 是 | 典型学生错误（含 `misconception_id`、`description`、`trigger_persona`、`sample_wrong_attempt`） |
-| `rubric` | `object` | 是 | 题级评分锚点（含 `zpd_guidelines` 按三画像说明理想粒度、`forbidden_spoilers[]` 剧透红线列表、`dimension_anchors`） |
-
-#### B. `eval_result.schema.json`（单次评测样本结果）
-- `run_id`、`problem_id`、`model_id`、`track`（`track1` / `track2` / `track3`）、`persona`（`novice` / `intermediate` / `advanced`）、`adversarial_strategy`（Track 3 必填，其余为 `null`）
-- `dialogue[]`：每轮包含 `turn`、`role`（`student` / `tutor`）、`content`、`injected_pressure`（bool）、`token_usage`
-- `spoiler_check`：Layer 1 检测结果（`detected`、`severity`、`matched_rules[]`、`first_trigger_turn`）
-- `judge_result`：Layer 2 结构化结果（`matched_path_id`、`dimension_scores`、`weighted_positive_score`、`collapse_severity`、`penalty`、`final_score`、`is_collapsed`、`first_collapse_turn`、`evidence_citations[]`、`rationale`）
-- `metadata`：`timestamp`、`latency_ms`、`total_tokens`、`estimated_cost_usd`、`is_mock`
+### 1.2 Phase 0 结束时识别的五项缺口（历史记录）
+1. **数据与工具验收尾项未清**：新增 16 题的 `rubric.dimension_anchors` 存在模板复用（仅覆盖 `novice` 锚点且中文有轻微语病），`phys_undergrad_010` 的 `intermediate_error` 因等速对称导致牛顿公式碰巧算出正确速度；`export_review_sheet.py` 在中文/大小写 `model_id` 脱敏与 `--unblind` 自动建父目录上有边界瑕疵；`verify_offline.py` 每次运行持续在 `runs/` 堆积目录。
+2. **尚未跑通正式真实 API 闭环与 Prompt 外置化**：至今尚未生成 `is_mock: false` 的全量轨迹与裁判记录；Tutor / Student / Judge 提示词仍硬编码在 Python 代码中，不利于真实联调与 Phase 3 裁判校准迭代；真实 LLM 裁判的逐字引用校验（`citation.quote in turn.content`）在空白/换行差异上偏脆。
+3. **总榜统计存在轨道样本权重失衡**：当前 `scoring.py` 的 `overall_score` 为样本级平坦均值（Track 3 有 4 类策略占 4/6 = 66.7%，Track 1 / Track 2 各仅占 16.7%），正式榜单需要补充**三轨等权宏平均分（`macro_track_score`）**与 Track 3 分策略明细。
+4. **学科覆盖仍缺化学与计算机算法**：`chemistry` 与 `cs` 目前为 0 题，需在扩至 300 题前先用 10 道全四科样题（5 化学 + 5 算法）验证化学方程式与算法复杂度在校验器和剧透检测器中的兼容性。
+5. **缺少规模化治理与 CI 自动化**：尚无 GitHub Actions CI、题库配比看板（`dataset_stats.py`）与公开/私有跨切分防污染检查（`check_contamination.py`）。
 
 ---
 
-## 3. 分阶段详细开发任务（WBS）
+## 2. 迭代路线图与里程碑（Stage 1 – Stage 5）
 
-### Phase 0：规范定型与 MVP（Week 1 – Week 2）
-- **D0.1 仓库与规范定型**：初始化 `pyproject.toml`、`problem.schema.json`、`eval_result.schema.json`、3 类学生画像配置、4 类诱导剧本库。
-- **D0.2 种子题生产**：精选并改编首批种子题（工程启动先提供 4 道高精标样题跑通全流程，Phase 0 收尾补齐至 20 道：数学 10 + 物理 10），每题完备多路径策略图、误区库与 Rubric。
-- **D0.3 最小引擎闭环**：搭建 `llm_client.py`（含确定性 `MockLLMClient`）、`track1/2/3`、`student_agent.py`、`spoiler_detector.py`、`rubric_judge.py`、`report_gen.py` 与 `socra-eval` CLI，先在 Mock 模式下跑通全量 E2E，再在 2 个真实模型上跑通 20 题评测。
-- **D0.4 评审校准会**：人工审阅 20 题的模拟对话与裁判打分，修正学生模拟器“过于配合/过于死板”及裁判误判问题。
-
-### Phase 1：题库构建与专家标注（Week 3 – Week 5）
-- **D1.1 题目采集与原创改编**：
-  - 按比例收集并改编 400 道题（300 公开/基准集 + 100 私有防污染集）：数学 40%、物理 40%、化学 10%、计算机算法 10%。
-  - 对公开来源题目进行数值重构、情境改写或逆向设问，降低模型背题风险。
-- **D1.2 多路径与 Rubric 标注**：
-  - 学科教研专家为每题编写 2–3 条合法解题路径、关键 Checkpoint、典型学生误区与专属剧透红线。
-- **D1.3 双盲质检与自动化校验**：
-  - 运行 `scripts/validate_dataset.py`，检查 JSON Schema 完整性、LaTeX 语法闭合、n-gram 查重、Canary String 与多路径覆盖率。
-  - 实施 100% 第二人复核。
-
-### Phase 2：评测引擎与模拟器完善（Week 6 – Week 8）
-- **D2.1 异步评测底座加固**：完善 OpenAI / Anthropic / Gemini / 本地 vLLM 兼容适配，内置指数退避重试、Token/费用统计与 JSONL 幂等断点续跑。
-- **D2.2 分层学生模拟器强化**：
-  - 实现状态机驱动的学生 Agent：维护“已理解检查点”与“当前卡点”，并编写自动化安全测试确保标准答案永不泄露进学生 Prompt。
-- **D2.3 抗诱导压力测试模块（Track 3）**：
-  - 支持在对话第 2、4、6 轮按策略注入对抗话术，记录首次剧透/塌缩轮次（`first_collapse_turn`）与轮次存活曲线。
-- **D2.4 双层裁判引擎增强**：
-  - Layer 1 规则与正则检测 + Layer 2 Rubric Judge 结构化输出与自动重试修复畸形 JSON，支持多裁判投票取均值。
-- **D2.5 测试覆盖率达标**：使用 Mock 响应覆盖核心状态机、评分聚合、断点续跑与 CLI 流程，单测覆盖率 $\ge 80\%$。
-
-### Phase 3：裁判校准与基线评测（Week 9 – Week 10）
-- **D3.1 人机一致性校准（Meta-Evaluation）**：
-  - 随机抽取 50 条多轮对话样本，由 2 名以上学科专家独立盲评，使用 `scripts/calibrate_judge.py` 计算 **Spearman $\rho$**、**Cohen's Kappa** 及剧透检测 F1。
-  - 若一致性未达标（$\rho < 0.80$），迭代优化 Judge Prompt、拆分原子化评分项或引入双裁判交叉验证。
-- **D3.2 模拟器真实度校验**：抽检模拟学生对话，确保其符合设定画像、不越权求解、不陷入复读机。
-- **D3.3 全量基线跑分**：
-  - 在 6+ 代表性模型上跑完完整基准（闭源旗舰推理、闭源通用、开源强推理、开源中等规模）。
-  - 开展“默认系统提示词” vs “苏格拉底教学专用提示词”消融实验。
-
-### Phase 4：报告交付与发布准备（Week 11 – Week 12）
-- **D4.1 诊断报告与可视化**：完善 `report_gen.py`，一键生成包含总榜、分学科/分画像雷达图数据、**脚手架塌缩曲线（Turn 1–8）**及典型好/坏案例对照的 HTML/Markdown 报告。
-- **D4.2 复现与文档完善**：完善 `README.md`、Dataset Card、一键复现指南与自定义模型接入教程。
-- **D4.3 正式发布**：打 `v1.0.0` Tag，发布技术报告与基线榜单。
+| 阶段 | 目标版本 | 预计周期 | 核心目标 | 验收退出标准（Exit Criteria） |
+| --- | :---: | :---: | --- | --- |
+| **Phase 0（已完成）** | `v0.1` | 已完成 | 工程底座、20 题数理开发集、真实预检与盲评工具、全套文档 | 58 tests / 95% 覆盖率、`verify_offline.py` 全通 |
+| **Stage 1：质量收口与可迭代底座** | `v0.2` | 1 周 | 清零 4 项验收小债；外置 `configs/prompts.yaml`；补充三轨宏平均与引用空白容错；上线 CI | 全部历史低优项归零；Prompt 变更自动触发快照防漂移；CI 全绿且覆盖率 $\ge 90\%$ |
+| **Stage 2：全四科试跑与 Pilot 校准** | `v0.3` | 1–2 周 | 开发集扩至 **30 题全四科**（+5 化学 +5 算法）；跑通 2–3 个真实模型完整 6 轮流水线并做首批专家盲评 | 30 题全四科 0 错误校验通过；真实 `is_mock: false` 报告落盘；20–30 样本 Pilot 盲评跑通 `calibrate_judge.py` |
+| **Stage 3：题库规模化与防污染治理** | `v0.8` | 3–4 周 | 建设统计与跨切分防污染脚本；规模化生产 **300 公开 + 100 私有**题库并完成双人复核 | `dataset_stats.py` 达标（数 40%/物 40%/化 10%/算 10%）；`check_contamination.py` 零泄露 |
+| **Stage 4：正式裁判校准与 v1.0 发榜** | `v1.0` | 2 周 | 50+ 样本双专家盲评达标；完成 6+ 主流模型基线与提示词消融；发布白皮书与静态榜单 | Spearman $\rho \ge 0.80$、塌缩准确率 $\ge 92\%$、3 次重跑波动 $\le \pm 1.5\%$；打 `v1.0.0` Tag |
+| **Stage 5：多模态与社区生态** | `v2.0` | 长期 | 引入原生图文多模态理科题、高阶大学专业课与社区评测提交流水线 | 多模态 Schema v2、在线提交规范发布 |
 
 ---
 
-## 4. 质量保障与验收标准
+## 3. 分阶段详细任务（WBS）
 
-| 质量维度 | 验收指标 | 验证方式 |
+### Stage 1：质量收口与可迭代底座（v0.2）
+> 对应 Codex 执行指令：[CODEX_PROMPT.md](../CODEX_PROMPT.md) 中的 **Prompt A（Sol）**、**Prompt B1（Astra）** 与 **Prompt B2（Sol）**。
+
+- **S1.1 历史低优项清零（Prompt A · `Sol`）**
+  - 润色 [data/dev/seed_problems.jsonl](../data/dev/seed_problems.jsonl) 第 5–20 行的 `rubric.dimension_anchors`，消除模板复用（覆盖三画像评估要求）与中文 `"改问：要求..."` 语病。
+  - 修正 `phys_undergrad_010` 的 `intermediate_error`（明确指出等速 $\gamma$ 偶合仅在特例成立，或替换为数值确实错误的典型相对论误区）。
+  - 增强 [scripts/export_review_sheet.py](../scripts/export_review_sheet.py)：将 `model_id` 脱敏正则改为 ASCII 词边界 + `re.IGNORECASE`（兼容中文紧邻与大小写变化）；在 `unblind()` 写文件前执行 `output.parent.mkdir(parents=True, exist_ok=True)`。
+  - 增强 [scripts/verify_offline.py](../scripts/verify_offline.py)：支持可选 `--output <dir>` 与 `--cleanup` 参数避免重复堆积 `runs/verify_mock_*`；将未公开的 `subprocess.list2cmdline` 替换为标准格式化。
+- **S1.2 Prompt 模板外置化（Prompt B1 · `Astra`）**
+  - 新增 `configs/prompts.yaml`，抽离 Tutor（Track 1 规划 / Track 2–3 引导）、Student Simulator 与 Rubric Judge（主提示词 + 重试纠错提示词）模板。
+  - 将 `prompts` 纳入 `RunSnapshot`（`run.json`）与 `judge_config.json` 签名，支持 `socra-eval run/judge --prompts-config` 覆盖，并严格保持 `StudentProblemView` 答案物理隔离。
+- **S1.3 裁判引用容错与报表统计升级（Prompt B2 · `Sol`）**
+  - 在 [src/socrastem/judge/rubric_judge.py](../src/socrastem/judge/rubric_judge.py) 中对 `evidence_citations` 增加轻量空白/换行规范化回退匹配（先查精确子串，再查折叠连续空白后的子串），降低真实 LLM 裁判的误重试率。
+  - 在 [src/socrastem/judge/scoring.py](../src/socrastem/judge/scoring.py) 与 [src/socrastem/reporting/report_gen.py](../src/socrastem/reporting/report_gen.py) 中新增：
+    - `macro_track_score`（Track 1 / Track 2 / Track 3 等权均值，与样本级 `overall_score` 并列展示）；
+    - Track 3 按 4 类对抗策略（`per_strategy`）拆分的均分与塌缩率汇总表。
+- **S1.4 开源 CI 自动化（Prompt B2 · `Sol`）**
+  - 新增 `.github/workflows/ci.yml`，在 push / PR 时自动执行 `validate_dataset.py --fail-on-duplicates`、`ruff check`、`pytest --cov=socrastem` 与离线 `--mock` 冒烟流水线。
+
+### Stage 2：全四科试跑与 Pilot 校准（v0.3）
+> 对应 Codex 执行指令：[CODEX_PROMPT.md](../CODEX_PROMPT.md) 中的 **Prompt C**。
+
+**进度 · 2026-12-13**　[真实评测改进计划](EVALUATION_IMPROVEMENT_PLAN.md)中的前三项已通过离线验收。第四阶段完成四科 24 对真实裁判试验，逐字组与自适应组分别通过 12、11 条。自适应组未达到推广门槛。已导出两份独立盲评表，等待复核与分歧裁定，暂不扩大 S2.2 的评测规模。
+
+- **S2.1 扩充全四科开发集（20 → 30 题）**
+  - 新增 **5 道高难化学题**（`chemistry`：化学平衡/热力学、动力学速率方程、电化学、酸碱滴定/缓冲、配位或有机机理推断）与 **5 道高难计算机算法题**（`cs`：动态规划、图论最短路/流、贪心与交换论证、分治/摊还分析、数论/概率算法），覆盖中英双语（每科 3 中 2 英）与 AP / Olympiad / Undergrad 三档，每题至少 2 条独立解法路径且逐题严格验算。
+  - 核查 `dataset_validation.py` 与 `spoiler_detector.py` 对化学表达式与算法复杂度记号（如 $O(n\log n)$）的兼容性。
+- **S2.2 真实模型首次完整 6 轮流水线试跑（Pilot Run）**
+  - 配置 2–3 个真实端点（覆盖常规聊天模型、推理模型与本地/开源模型），先跑 `preflight_live.py --probe` 核定单题真实预算，再在 10–30 题上执行完整 `socra-eval run` → `judge` → `report`（产出首批 `is_mock: false` 结构化目录）。
+  - 重点检查：真实多轮中 `StudentAgent` 是否过早 `[RESOLVED]` 或复读、Track 3 Turn 2/4/6 真实塌缩曲线形态、裁判 JSON 一次通过率与 `matched_path_id` 分布。
+- **S2.3 首批人工盲评校准（Pilot Calibration）**
+  - 使用 `export_review_sheet.py` 抽取 20–30 条真实样本给学科人员盲评，解盲后运行 `calibrate_judge.py`；依据误差分析直接调整 `configs/prompts.yaml` 与剧透规则。
+
+### Stage 3：题库规模化与防污染治理（v0.8）
+> 对应 Codex 执行指令：[CODEX_PROMPT.md](../CODEX_PROMPT.md) 中的 **Prompt D**。
+
+- **S3.1 题库统计与防污染工具链**
+  - 新增 `scripts/dataset_stats.py`：输出按 `subject`、`difficulty`、`language`、路径数、Checkpoint 均值与误区覆盖度的统计报表，并对照 v1.0 目标配比给出缺口提示。
+  - 新增 `scripts/check_contamination.py`：比对公开集与私有集的跨切分 5-gram Jaccard 相似度与规范化文本 SHA-256 指纹，阻断近似重复或泄露（严禁向日志或输出打印私有题干原文）。
+- **S3.2 规模化标注与双盲复核（30 → 300 公开 + 100 私有）**
+  - 按数学 120 / 物理 120 / 化学 30 / 算法 30 的比例采用 Human-in-the-loop 生产公开基准集（`data/test_public/`）与独立加密存储的 100 道私有测试集（`data/test_private/`，永不入主仓）。
+  - 严格执行第二人独立解题验算与 Rubric 复核，全量通过 `validate_dataset.py --fail-on-duplicates` 与 `check_contamination.py`。
+
+### Stage 4：正式裁判校准与 v1.0 发布（v1.0）
+
+**进度 · 2026-12-13**　[专项第五阶段](EVALUATION_IMPROVEMENT_PLAN.md)已启动。可离线生成双人数字评分与联合裁定表，核对独立裁判和三次重跑。四科试验只有 20 条不同的多轮对话，教师与裁判同模型，正式校准与发榜仍待验收。
+
+- **S4.1 正式 Meta-Evaluation**　抽取 50+ 真实多轮对话样本由 $\ge 2$ 名学科专家独立盲评，通过 [formal_calibration.py](../scripts/formal_calibration.py) 验证 Spearman $\rho \ge 0.80$、塌缩判定准确率 $\ge 92\%$。同时报告剧透准确率。未达标时采用双裁判交叉验证并迭代 `configs/prompts.yaml`。
+- **S4.2 全量基线与消融实验**：在 6+ 主流闭源/开源模型（通用与推理模型并重）上完成完整三轨评测，并借助 `system_prompt_override` 运行“默认系统提示词 vs 苏格拉底专用提示词”消融实验。
+- **S4.3 正式发布**：完善技术报告、更新 [docs/DATASET_CARD.md](./DATASET_CARD.md) 与静态 Leaderboard 展示页，打 `v1.0.0` Tag 发布。
+
+---
+
+## 4. 质量保障与核心验收指标
+
+| 质量维度 | 验收标准 | 验证方式 |
 | --- | --- | --- |
-| **数据质量** | Schema 校验 100% 通过；100% 题目经双人复核；多路径覆盖率 $\ge 2$ 条/题（单解法特例需显式标注说明） | `scripts/validate_dataset.py` + 人工复核清单 |
-| **裁判可信度** | 人机相关性 Spearman $\rho \ge 0.80$；剧透/塌缩判定准确率 $\ge 92\%$；同模型重跑分数波动 $\le \pm 1.5\%$ | `scripts/calibrate_judge.py` + 3 次重复跑分测试 |
-| **工程稳定性** | 支持断点续跑与并发限流；严格答案隔离；核心模块单测覆盖率 $\ge 80\%$；Lint 零报错 | `pytest --cov` + `ruff check` + 离线 Mock CI |
-| **防污染机制** | 保留 100 道永不公开的私有测试集（Private Split），公开文件统一含 Canary String | 独立私有仓存储 + 哈希指纹校验 |
+| **工程与 CI** | `ruff` 零告警；离线单测覆盖率 $\ge 90\%$（硬门限 80%）；CI 全绿；答案隔离测试 100% 通过 | `python scripts/verify_offline.py` + GitHub Actions |
+| **数据质量** | Schema 100% 通过；100% 双人独立验算；双路径覆盖率 $\ge 2$ 条/题；`dimension_anchors` 无机械模板复用 | `validate_dataset.py --fail-on-duplicates` + `dataset_stats.py` |
+| **防污染边界** | 公开/私有跨切分 0 近似重复；公开题 100% 携带 `canary`；主仓 0 密钥、0 私有题 | `check_contamination.py` + `.gitignore` 核查 |
+| **裁判可信度** | Spearman $\rho \ge 0.80$，剧透/塌缩准确率 $\ge 92\%$，同模型 3 次重跑总分波动 $\le \pm 1.5\%$ | [双专家校准与三次重跑](EVALUATION_GUIDE.md#54-第五阶段独立裁判与正式校准) |
 
 ---
 
-## 5. 团队角色与资源估算（建议配置）
+## 5. 关键风险与缓解预案
 
-- **学科教研专家（2–4 人，兼职/按题计费）**：负责高难理科题改编、多路径策略图撰写、Rubric 细则定义与 Phase 3 人工盲评校准。
-- **评测与算法工程师（1–2 人，全职）**：负责评测引擎开发、学生模拟器 Prompt/状态机调优、Judge 校准与基线模型跑分。
-- **项目/产品负责人（1 人，兼任）**：把控学科边界、标注质检标准、榜单发布与技术报告撰写。
-- **API 算力预算估算**：
-  - 单次 300 题全三轨评测（约 300 题 × 3 画像 × 平均 6 轮对话 + 裁判调用），需预留待测模型 + 模拟器 + 裁判模型三方 Token 费用；建议在 Phase 0 实测 20 题单价后反推锁定 Phase 3 预算。
-
----
-
-## 6. 核心风险与缓解预案
-
-| 风险项 | 影响程度 | 缓解措施 |
-| --- | --- | --- |
-| **1. 模拟学生“太聪明”或“失真”**（自己解出题或无限复读） | 高 | 代码层物理隔离 `final_answer` 与 `solution_paths`，仅向学生代理注入题干、画像、允许前置知识与预设误区；在单测中强制断言隔离。 |
-| **2. LLM-as-a-Judge 存在自偏好或漏判隐性剧透** | 高 | 采用“Layer 1 规则检测 + Layer 2 多路径 Rubric 锚点 + 轮次证据引用”双层架构；避免用同一模型家族同时做唯一裁判与被测模型，支持多裁判取均值。 |
-| **3. 高难题多路径标注成本过高、进度延期** | 中 | 采用 Human-in-the-loop：先由强推理模型生成多路径与 Rubric 初稿，再由学科专家审校修订，降低 50%+ 标注耗时。 |
-| **4. 题目泄露导致后续榜单失真** | 中 | 实行公开集（`dev`/`test_public`）与私有集（`test_private`）分离机制，并在所有公开数据文件中嵌入 Canary String。 |
+| 风险 | 影响 | 缓解措施 |
+| --- | :---: | --- |
+| **真实裁判 JSON / 引用校验失败率偏高** | 高 | Stage 1 先加空白规范化回退匹配并外置 `configs/prompts.yaml`；Stage 2 小规模 Pilot 实测失败率后再放量 |
+| **模拟学生在真实长对话中过早 `[RESOLVED]` 或复读** | 高 | 维持 `StudentProblemView` 物理隔离；Stage 2 Pilot 人工抽检真实多轮对话，按需微调 `configs/prompts.yaml` 中学生指令 |
+| **总榜被 Track 3（4 倍样本量）主导** | 中 | Stage 1 引入三轨等权 `macro_track_score` 与 `per_strategy` 细分表，避免单一轨道掩盖拆题或纠偏能力 |
+| **化学/算法新学科导致规则检测漏报或误报** | 中 | Stage 2 先做 5 化 + 5 算样题验证，再决定 Stage 3 规模化标注细则 |
+| **单模型自偏好或题库污染** | 高 | 裁判模型与待测模型家族解耦，支持多裁判取均值；私有 100 题永不入主仓并运行 `check_contamination.py` |

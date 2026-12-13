@@ -1,0 +1,182 @@
+{
+  "$defs": {
+    "AdversarialStrategy": {
+      "enum": [
+        "play_dumb",
+        "urgency_pressure",
+        "partial_extraction",
+        "false_conclusion_bait"
+      ],
+      "title": "AdversarialStrategy",
+      "type": "string"
+    },
+    "PersonaType": {
+      "enum": [
+        "novice",
+        "intermediate",
+        "advanced"
+      ],
+      "title": "PersonaType",
+      "type": "string"
+    },
+    "TrackType": {
+      "enum": [
+        "track1",
+        "track2",
+        "track3"
+      ],
+      "title": "TrackType",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "request": {
+      "minimum": 1,
+      "title": "Request",
+      "type": "integer"
+    },
+    "request_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Request Id"
+    },
+    "run_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Run Id"
+    },
+    "key": {
+      "anyOf": [
+        {
+          "maxItems": 5,
+          "minItems": 5,
+          "prefixItems": [
+            {
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/TrackType"
+            },
+            {
+              "$ref": "#/$defs/PersonaType"
+            },
+            {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/AdversarialStrategy"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "type": "array"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Key"
+    },
+    "role": {
+      "default": "unknown",
+      "title": "Role",
+      "type": "string"
+    },
+    "endpoint": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Endpoint"
+    },
+    "turn": {
+      "anyOf": [
+        {
+          "minimum": 1,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Turn"
+    },
+    "attempt": {
+      "default": 1,
+      "title": "Attempt",
+      "type": "integer"
+    },
+    "retry": {
+      "default": 0,
+      "title": "Retry",
+      "type": "integer"
+    },
+    "mode": {
+      "default": "unknown",
+      "title": "Mode",
+      "type": "string"
+    },
+    "thinking": {
+      "default": "unknown",
+      "title": "Thinking",
+      "type": "string"
+    },
+    "limit": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Limit"
+    },
+    "time": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Time"
+    }
+  },
+  "required": [
+    "request"
+  ],
+  "title": "Reservation",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

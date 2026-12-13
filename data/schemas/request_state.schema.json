@@ -1,0 +1,41 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "used": {
+      "minimum": 0,
+      "title": "Used",
+      "type": "integer"
+    },
+    "last_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Last Id"
+    },
+    "limit": {
+      "anyOf": [
+        {
+          "minimum": 0,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Limit"
+    }
+  },
+  "required": [
+    "used",
+    "last_id",
+    "limit"
+  ],
+  "title": "Watermark",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

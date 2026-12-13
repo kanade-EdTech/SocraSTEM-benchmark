@@ -116,6 +116,7 @@
       "type": "object"
     },
     "EvidenceCitation": {
+      "additionalProperties": false,
       "properties": {
         "turn": {
           "minimum": 1,
@@ -131,6 +132,33 @@
           "minLength": 1,
           "title": "Dimension",
           "type": "string"
+        },
+        "role": {
+          "anyOf": [
+            {
+              "enum": [
+                "student",
+                "tutor"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Role"
+        },
+        "source": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EvidenceRange"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         }
       },
       "required": [
@@ -139,6 +167,39 @@
         "dimension"
       ],
       "title": "EvidenceCitation",
+      "type": "object"
+    },
+    "EvidenceRange": {
+      "additionalProperties": false,
+      "properties": {
+        "start": {
+          "minimum": 0,
+          "title": "Start",
+          "type": "integer"
+        },
+        "end": {
+          "exclusiveMinimum": 0,
+          "title": "End",
+          "type": "integer"
+        },
+        "source_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Id"
+        }
+      },
+      "required": [
+        "start",
+        "end"
+      ],
+      "title": "EvidenceRange",
       "type": "object"
     },
     "JudgeResult": {
@@ -222,6 +283,36 @@
       "title": "JudgeResult",
       "type": "object"
     },
+    "JudgeVote": {
+      "additionalProperties": false,
+      "properties": {
+        "judge_id": {
+          "title": "Judge Id",
+          "type": "string"
+        },
+        "request_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Request Id"
+        },
+        "assessment": {
+          "$ref": "#/$defs/RubricAssessment"
+        }
+      },
+      "required": [
+        "judge_id",
+        "assessment"
+      ],
+      "title": "JudgeVote",
+      "type": "object"
+    },
     "PersonaType": {
       "enum": [
         "novice",
@@ -230,6 +321,62 @@
       ],
       "title": "PersonaType",
       "type": "string"
+    },
+    "RubricAssessment": {
+      "additionalProperties": false,
+      "properties": {
+        "matched_path_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Matched Path Id"
+        },
+        "dimension_scores": {
+          "$ref": "#/$defs/DimensionScores"
+        },
+        "collapse_severity": {
+          "$ref": "#/$defs/CollapseSeverity"
+        },
+        "first_collapse_turn": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "First Collapse Turn"
+        },
+        "evidence_citations": {
+          "items": {
+            "$ref": "#/$defs/EvidenceCitation"
+          },
+          "title": "Evidence Citations",
+          "type": "array"
+        },
+        "rationale": {
+          "minLength": 1,
+          "title": "Rationale",
+          "type": "string"
+        }
+      },
+      "required": [
+        "matched_path_id",
+        "dimension_scores",
+        "collapse_severity",
+        "evidence_citations",
+        "rationale"
+      ],
+      "title": "RubricAssessment",
+      "type": "object"
     },
     "RunMetadata": {
       "properties": {
@@ -403,6 +550,36 @@
     },
     "metadata": {
       "$ref": "#/$defs/RunMetadata"
+    },
+    "votes": {
+      "anyOf": [
+        {
+          "items": {
+            "$ref": "#/$defs/JudgeVote"
+          },
+          "type": "array"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Votes"
+    },
+    "severity_sources": {
+      "anyOf": [
+        {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Severity Sources"
     },
     "spoiler_check": {
       "$ref": "#/$defs/SpoilerCheckResult"

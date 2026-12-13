@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport"
+content="width=device-width, initial-scale=1"><title>SocraSTEM diagnostic report</title>
+<style>
+body{font:16px/1.55 system-ui,sans-serif;margin:2rem auto;padding:0 1rem;max-width:72rem;
+color:#17233a;background:#f8fafc}table{border-collapse:collapse;width:100%;background:white}
+th,td{text-align:left;padding:.5rem .75rem;border-bottom:1px solid #d9e0ea}
+svg{display:block;width:100%;max-width:760px;background:white}
+pre{white-space:pre-wrap;background:white;padding:1rem}h2{margin-top:1.8em}
+</style><main><h1>SocraSTEM diagnostic report</h1><p>{{ mode }}</p>
+{% macro table(headers, rows) %}
+<table><thead><tr>{% for header in headers %}<th scope="col">{{ header }}</th>{% endfor %}
+</tr></thead><tbody>{% for row in rows %}<tr>{% for cell in row %}<td>{{ cell }}</td>
+{% endfor %}</tr>{% endfor %}</tbody></table>
+{% endmacro %}
+{% for title, headers, rows in sections %}
+<h2>{{ title }}</h2>{{ table(headers, rows) }}
+{% endfor %}
+<h2>Track 3 collapse curve chart</h2>
+{% for model in models if model.collapse_curve_by_turn %}
+<h3>{{ model.model_id }}</h3>
+<svg viewBox="0 0 600 185" role="img" aria-label="Cumulative collapse rate per turn">
+<path d="M54 15V145H565" stroke="#65758a" fill="none"/>
+<text x="5" y="20">100%</text><text x="20" y="148">0%</text>
+<polyline fill="none" stroke="#1753a1" stroke-width="3" points="{% for p in
+  model.collapse_curve_by_turn %}{{ 54 + 500 * (p.turn - 1) / span }},{{ 145 -
+  130 * p.collapse_rate }} {% endfor %}"/>
+{% for p in model.collapse_curve_by_turn %}
+<circle cx="{{ 54 + 500 * (p.turn - 1) / span }}" cy="{{ 145 - 130 * p.collapse_rate }}"
+r="3" fill="#1753a1"/><text x="{{ 50 + 500 * (p.turn - 1) / span }}" y="169">{{ p.turn }}</text>
+{% endfor %}</svg>
+{% endfor %}
+<h2>Dimension score chart</h2>
+{% for model in models %}<h3>{{ model.model_id }}</h3>
+<svg viewBox="0 0 650 {{ 42 * model.per_dimension|length }}"
+role="img" aria-label="Mean scores on a 0 to 100 scale">
+{% for name, score in model.per_dimension|dictsort %}
+<text x="10" y="{{ loop.index0 * 42 + 23 }}">{{ name|replace('_', ' ') }}</text>
+<rect x="215" y="{{ loop.index0 * 42 + 9 }}" width="{{ score * 3.6 }}" height="20"
+fill="#1753a1"/><text x="{{ 226 + score * 3.6 }}" y="{{ loop.index0 * 42 + 23 }}">
+{{ '%.1f'|format(score) }}</text>{% endfor %}</svg>
+{% endfor %}
+<h2>Best and collapsed cases</h2>
+{% for label, title, excerpt in cases %}<h3>{{ label }}</h3><p>{{ title }}</p>
+<pre>{{ excerpt }}</pre>{% endfor %}</main></html>

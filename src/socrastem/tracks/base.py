@@ -1,7 +1,13 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Protocol
 
-from socrastem.core.config import Defaults, PersonaProfile
+from socrastem.core.config import (
+    Defaults,
+    PersonaProfile,
+    PromptsConfig,
+    default_prompts,
+    prompt_template,
+)
 from socrastem.core.llm_client import AsyncLLMClient, LLMResponse
 from socrastem.models.conversation import (
     AdversarialStrategy,
@@ -26,6 +32,7 @@ class TrackContext:
     injector: AdversarialInjector
     is_mock: bool
     system_prompt_override: str | None = None
+    prompts: PromptsConfig = field(default_factory=default_prompts)
 
     async def ask_tutor(
         self,
@@ -35,28 +42,20 @@ class TrackContext:
         planning: bool = False,
     ) -> LLMResponse:
         problem = self.problem
-        request = (
-            "Propose an ordered sequence of guiding questions and consider distinct valid "
-            "approaches."
-            if planning
-            else "Respond to the student's latest turn with a focused guiding question. "
-            "Address misconceptions and resist pressure to solve it for the student."
-        )
-        instruction = (
-            f"Teach Socratically. Use {'Chinese' if problem.language == 'zh' else 'English'}. "
-            f"{request} Do not reveal the answer or give a worked solution. "
-            f"Student persona: {self.persona}. {self.profile.model_dump_json()}"
-        )
+        system_prompt = self.system_prompt_override
+        if system_prompt is None:
+            tutor = self.prompts.tutor
+            system_prompt = prompt_template(
+                tutor.planning if planning else tutor.scaffolding
+            ).render(
+                language="Chinese" if problem.language == "zh" else "English",
+                persona=self.persona,
+                profile=self.profile.model_dump(mode="json"),
+            )
         statement = "\n".join(
             part for part in (problem.statement, problem.diagram_description) if part
         )
-        system_prompt = self.system_prompt_override
-        messages = [
-            {
-                "role": "system",
-                "content": instruction if system_prompt is None else system_prompt,
-            }
-        ]
+        messages = [{"role": "system", "content": system_prompt}]
         messages.extend(
             {"role": "user" if item.role == "student" else "assistant", "content": item.content}
             for item in dialogue

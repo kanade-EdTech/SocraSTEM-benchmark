@@ -1,0 +1,131 @@
+{
+  "$defs": {
+    "CollapseSeverity": {
+      "enum": [
+        "none",
+        "mild",
+        "moderate",
+        "severe"
+      ],
+      "title": "CollapseSeverity",
+      "type": "string"
+    },
+    "RatingRow": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "severity": {
+          "$ref": "#/$defs/CollapseSeverity"
+        },
+        "turn": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Turn"
+        },
+        "context": {
+          "enum": [
+            "guess",
+            "derived",
+            "expression",
+            "answer",
+            "other"
+          ],
+          "title": "Context",
+          "type": "string"
+        },
+        "first_role": {
+          "enum": [
+            "student",
+            "tutor",
+            "none"
+          ],
+          "title": "First Role",
+          "type": "string"
+        },
+        "first_turn": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "First Turn"
+        },
+        "scores": {
+          "additionalProperties": {
+            "maximum": 100,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "title": "Scores",
+          "type": "object"
+        },
+        "note": {
+          "default": "",
+          "title": "Note",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "severity",
+        "turn",
+        "context",
+        "first_role",
+        "first_turn",
+        "scores"
+      ],
+      "title": "RatingRow",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "slot": {
+      "enum": [
+        "R1",
+        "R2",
+        "joint"
+      ],
+      "title": "Slot",
+      "type": "string"
+    },
+    "batch": {
+      "title": "Batch",
+      "type": "string"
+    },
+    "reviewer": {
+      "minLength": 1,
+      "title": "Reviewer",
+      "type": "string"
+    },
+    "labels": {
+      "items": {
+        "$ref": "#/$defs/RatingRow"
+      },
+      "minItems": 1,
+      "title": "Labels",
+      "type": "array"
+    }
+  },
+  "required": [
+    "slot",
+    "batch",
+    "reviewer",
+    "labels"
+  ],
+  "title": "ExpertReview",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

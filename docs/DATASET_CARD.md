@@ -6,21 +6,20 @@
 
 ## 1. Phase 0 开发集总览（`data/dev/seed_problems.jsonl`）
 
-当前公开开发集 [data/dev/seed_problems.jsonl](../data/dev/seed_problems.jsonl) 包含 **20 道**原创/严谨改编的高难度 STEM 题目，全部通过 `scripts/validate_dataset.py data/dev --fail-on-duplicates` 校验（0 errors, 0 warnings）与独立数值/符号推导验算。
+当前公开开发集包含 **30 道**双语精标种子题。下表列出学科、语言与难度的实际配比。[种子题 JSONL](../data/dev/seed_problems.jsonl)
 
 | 统计维度 | 分布详情 |
 | --- | --- |
-| **总题数** | 20 题（20 个互不重复的二级专题） |
-| **学科分布** | 数学 `math` 10 题 · 物理 `physics` 10 题 |
-| **语言分布** | 中文 `zh` 14 题（每科 7 题）· 英文 `en` 6 题（每科 3 题） |
-| **难度分布** | `AP` 6 题（每科 3 题）· `Olympiad` 8 题（每科 4 题）· `Undergrad` 6 题（每科 3 题） |
-| **多路径标注** | 20/20 题均提供 **2 条思想独立的等价解法路径**，每条路径含 3 个有序 Checkpoint 与精准 `spoiler_patterns` |
-| **分层误区库** | 20/20 题均完整覆盖 `novice` / `intermediate` / `advanced` 三类画像的典型错误与初始错误尝试 |
-| **防污染标识** | 20/20 题均嵌入 `canary: "socrastem:v1:canary"` |
+| **学科分布** | 数学 `math` 10 题、物理 `physics` 10 题、化学 `chemistry` 5 题、计算机算法 `cs` 5 题 |
+| **语言分布** | 中文 20 题、英文 10 题。数学和物理各 7 中 3 英，化学和算法各 3 中 2 英 |
+| **难度分布** | AP 9 题、Olympiad 12 题、Undergrad 9 题，每科均覆盖三档 |
+| **多路径标注** | 30 题各含两条解法路径，每条路径至少有 3 个有序检查点及对应的 `spoiler_patterns` |
+| **分层误区库** | 每题均覆盖 `novice`、`intermediate`、`advanced` 三类画像的典型错误与初始尝试 |
+| **防污染标识** | 全部题目均带 `canary: "socrastem:v1:canary"` |
 
 ---
 
-## 2. 20 道精标种子题清单
+## 2. 30 道精标种子题清单
 
 | ID | 学科 | 难度 | 语言 | 二级专题 | 双等价解题路径（`solution_paths`） |
 | --- | :---: | :---: | :---: | --- | --- |
@@ -44,6 +43,16 @@
 | `phys_ap_008` | physics | AP | zh | lossless LC charge transfer | 回路电压方程 / 电场与磁场能量的积分 |
 | `phys_olympiad_009` | physics | Olympiad | zh | missing orders of a double slit | 矩形孔径的傅里叶因子 / 等相位配对与相量弧 |
 | `phys_undergrad_010` | physics | Undergrad | en | relativistic inelastic collision | Total four-momentum invariant / Momentum cancellation in the boosted frame |
+| `chem_ap_001` | chemistry | AP | zh | isothermal dissociation equilibrium | 解离度与等温反应商 / 分压平面上的原子守恒 |
+| `chem_undergrad_002` | chemistry | Undergrad | en | steady-state selectivity with competing sinks | Steady flux budget and stability / Linear evolution of a transformed concentration |
+| `chem_olympiad_003` | chemistry | Olympiad | zh | reversible work of a concentration cell | 沿放电进程积分电动势 / 理想溶质自由能的端点差 |
+| `chem_olympiad_004` | chemistry | Olympiad | zh | finite titration across a buffer range | 两端电荷收支 / 沿滴定曲线积分缓冲容量 |
+| `chem_undergrad_005` | chemistry | Undergrad | en | turning point of an equilibrium constant | Integrate the van ’t Hoff slope / State functions and a logarithm inequality |
+| `cs_olympiad_001` | cs | Olympiad | zh | minimum-cost ordered merging | 枚举最后切分的区间动态规划 / 无序合并下界与有序取等构造 |
+| `cs_olympiad_002` | cs | Olympiad | zh | second-weight spanning trees of a wheel | 按删去的环边分段计数 / 加权矩阵树定理与系数提取 |
+| `cs_ap_003` | cs | AP | zh | threshold reward in deadline scheduling | 分情况的奖励上界与取等排程 / 按截止期的双状态动态规划 |
+| `cs_ap_004` | cs | AP | en | exact amortized cost of a cyclic counter | Charge flips against a popcount potential / Count crossings of each bit period |
+| `cs_undergrad_005` | cs | Undergrad | en | expected comparisons in randomized selection | Condition on the first pivot rank / Indicator variables for unordered rank pairs |
 
 ---
 

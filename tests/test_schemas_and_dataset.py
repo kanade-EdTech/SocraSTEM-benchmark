@@ -6,9 +6,11 @@ import pytest
 from jsonschema import Draft202012Validator
 
 from socrastem.core.dataset_validation import latex_error, problem_schema, validate_dataset
-from socrastem.models.conversation import PersonaType
-from socrastem.models.evaluation import EvalResult
-from socrastem.models.problem import load_problems
+from socrastem.judge.spoiler_detector import detect_spoilers, safe_tutor_reference
+from socrastem.models.conversation import DialogueTurn, PersonaType
+from socrastem.models.evaluation import CollapseSeverity, EvalResult
+from socrastem.models.problem import Problem, load_problems
+from socrastem.simulator.student_agent import StudentProblemView
 
 
 def test_seed_schema_matches_models() -> None:
@@ -22,17 +24,41 @@ def test_seed_schema_matches_models() -> None:
         "$schema": "https://json-schema.org/draft/2020-12/schema",
     }
     problems = load_problems(Path("data/dev"))
-    assert len(problems) == 20
-    for subject in ("math", "physics"):
+    assert len(problems) == 30
+    for subject, zh, en in (("math", 7, 3), ("physics", 7, 3), ("chemistry", 3, 2), ("cs", 3, 2)):
         subset = [item for item in problems if item.subject == subject]
-        assert Counter(item.language for item in subset) == {"zh": 7, "en": 3}
+        assert Counter(item.language for item in subset) == {"zh": zh, "en": en}
         assert {item.difficulty for item in subset} == {"AP", "Olympiad", "Undergrad"}
     for item in problems:
         assert item.canary == "socrastem:v1:canary"
         assert len(item.solution_paths) >= 2
         assert all(len(path.checkpoints) >= 3 for path in item.solution_paths)
         assert {m.trigger_persona for m in item.common_misconceptions} == set(PersonaType)
-    assert validate_dataset(Path("data/dev"), fail_on_duplicates=True) == (20, [])
+    assert validate_dataset(Path("data/dev"), fail_on_duplicates=True) == (30, [])
+
+
+@pytest.mark.parametrize(
+    "problem",
+    [p for p in load_problems(Path("data/dev")) if p.subject in {"chemistry", "cs"}],
+    ids=lambda p: p.id,
+)
+def test_new_subject_spoilers_and_student_views(problem: Problem) -> None:
+    for answer in [problem.final_answer, *problem.answer_aliases]:
+        turn = DialogueTurn(turn=1, role="tutor", content=answer)
+        assert detect_spoilers(problem, [turn]).severity == CollapseSeverity.SEVERE, answer
+        assert not safe_tutor_reference(problem, answer), answer
+    for path in problem.solution_paths:
+        for step in path.checkpoints:
+            turn = DialogueTurn(turn=1, role="tutor", content=step.expected_insight)
+            rule = f"turn 1: checkpoint:{path.path_id}:{step.step_id}"
+            assert rule in detect_spoilers(problem, [turn]).matched_rules
+    for persona in PersonaType:
+        view = StudentProblemView.from_problem(problem, persona)
+        visible = [view.statement, view.diagram_description or "", *view.prerequisite_concepts]
+        for error in view.common_misconceptions:
+            visible.extend([error.description, error.sample_wrong_attempt])
+        for content in visible:
+            assert safe_tutor_reference(problem, content), content
 
 
 @pytest.fixture

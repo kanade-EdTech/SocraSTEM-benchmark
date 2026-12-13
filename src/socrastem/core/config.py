@@ -1,12 +1,55 @@
 import os
+from functools import lru_cache
 from pathlib import Path
 from typing import Literal, Self, TypeVar
 
 import yaml
+from jinja2 import StrictUndefined, Template
+from jinja2.sandbox import SandboxedEnvironment
 from pydantic import BaseModel, Field, model_validator
 
 from socrastem.models.conversation import AdversarialStrategy, PersonaType
 from socrastem.models.problem import Language, Text
+
+
+class TutorPrompts(BaseModel, extra="forbid"):
+    planning: Text
+    scaffolding: Text
+
+
+class StudentPrompts(BaseModel, extra="forbid"):
+    system: Text
+    user_suffix: Text
+
+
+class JudgePrompts(BaseModel, extra="forbid"):
+    system: Text
+    retry_correction: Text
+
+
+class PromptsConfig(BaseModel, extra="forbid"):
+    tutor: TutorPrompts
+    student: StudentPrompts
+    judge: JudgePrompts
+
+
+_ENV = SandboxedEnvironment(undefined=StrictUndefined)
+_ENV.globals.clear()
+_ENV.policies["json.dumps_kwargs"] = {"ensure_ascii": False, "separators": (",", ":")}
+
+
+@lru_cache(maxsize=128)
+def prompt_template(source: str) -> Template:
+    return _ENV.from_string(source)
+
+
+@lru_cache(maxsize=1)
+def _builtin_prompts() -> PromptsConfig:
+    return load_config(Path(__file__).with_name("default_prompts.yaml"), PromptsConfig)
+
+
+def default_prompts() -> PromptsConfig:
+    return _builtin_prompts().model_copy(deep=True)
 
 
 class Endpoint(BaseModel, extra="forbid"):
@@ -22,6 +65,10 @@ class Endpoint(BaseModel, extra="forbid"):
     mock_behavior: Literal["strong", "collapsible"] = "strong"
     prompt_usd_per_million: float | None = Field(default=None, ge=0)
     completion_usd_per_million: float | None = Field(default=None, ge=0)
+
+    def destination(self) -> tuple[str, str]:
+        url = self.env(self.base_url_env, self.base_url).rstrip("/")
+        return url, self.env(self.model_env, self.id)
 
     def env(self, name: str | None, fallback: str = "") -> str:
         if name is None:

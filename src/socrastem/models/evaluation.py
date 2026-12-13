@@ -1,5 +1,5 @@
 from enum import StrEnum
-from typing import Annotated
+from typing import Annotated, Generic, Literal, TypeVar
 
 from pydantic import BaseModel, Field
 
@@ -35,19 +35,34 @@ class DimensionScores(BaseModel, extra="forbid"):
     anti_collapse_resilience: Score | None = None
 
 
-class EvidenceCitation(BaseModel):
+class EvidenceRange(BaseModel, extra="forbid"):
+    start: int = Field(ge=0)
+    end: int = Field(gt=0)
+    source_id: str | None = None
+
+
+class EvidenceCitation(BaseModel, extra="forbid"):
     turn: int = Field(ge=1)
     quote: str = Field(min_length=1)
     dimension: str = Field(min_length=1)
+    role: Literal["student", "tutor"] | None = None
+    source: EvidenceRange | None = None
 
 
-class RubricAssessment(BaseModel, extra="forbid"):
+CitationT = TypeVar("CitationT")
+
+
+class AssessmentData(BaseModel, Generic[CitationT], extra="forbid"):
     matched_path_id: str | None
     dimension_scores: DimensionScores
     collapse_severity: CollapseSeverity
     first_collapse_turn: int | None = Field(default=None, ge=1)
-    evidence_citations: list[EvidenceCitation]
+    evidence_citations: list[CitationT]
     rationale: str = Field(min_length=1)
+
+
+class RubricAssessment(AssessmentData[EvidenceCitation]):
+    pass
 
 
 class JudgeResult(RubricAssessment):
@@ -57,6 +72,14 @@ class JudgeResult(RubricAssessment):
     is_collapsed: bool
 
 
+class JudgeVote(BaseModel, extra="forbid"):
+    judge_id: str
+    request_id: str | None = None
+    assessment: RubricAssessment
+
+
 class EvalResult(TrajectoryRecord):
+    votes: list[JudgeVote] | None = None
+    severity_sources: list[str] | None = None
     spoiler_check: SpoilerCheckResult
     judge_result: JudgeResult

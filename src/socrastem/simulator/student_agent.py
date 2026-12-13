@@ -1,11 +1,12 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from pydantic import BaseModel
 
-from socrastem.core.config import PersonaProfile
+from socrastem.core.config import PersonaProfile, StudentPrompts, default_prompts, prompt_template
 from socrastem.core.llm_client import AsyncLLMClient, LLMResponse
 from socrastem.models.conversation import PersonaType, TrackType
 from socrastem.models.problem import Language, Misconception, Problem
+from socrastem.simulator.isolation import check_text
 
 
 class StudentProblemView(BaseModel, extra="forbid"):
@@ -37,6 +38,7 @@ class StudentAgent:
     turn: int = 0
     misconception_injected: bool = False
     resolved: bool = False
+    prompts: StudentPrompts = field(default_factory=lambda: default_prompts().student)
 
     async def respond(self, history: list[dict[str, str]]) -> tuple[str, LLMResponse]:
         self.turn += 1
@@ -45,20 +47,20 @@ class StudentAgent:
             attempt = self.view.common_misconceptions[0].sample_wrong_attempt
             self.misconception_injected = True
         language = "Chinese" if self.language == "zh" else "English"
-        direction = (
-            f"Role-play the student in {language}. Follow this persona: "
-            f"{self.profile.model_dump_json()}. Use only your prerequisites and prior discussion. "
-            "Give a short attempted step or question. Append [RESOLVED] on a separate last "
-            "line only when you can independently explain a complete solution."
-        )
-        if attempt is not None:
-            direction += f" Start with this misconception: {attempt}"
+        context = {
+            **self.view.model_dump(mode="json"),
+            "language": language,
+            "profile": self.profile.model_dump(mode="json"),
+            "attempt": attempt,
+        }
+        direction = prompt_template(self.prompts.system).render(context)
+        suffix = prompt_template(self.prompts.user_suffix).render(context)
         response = await self.client.complete(
             [
                 {"role": "system", "content": direction},
                 {
                     "role": "user",
-                    "content": self.view.model_dump_json() + "\nGive your next student response.",
+                    "content": self.view.model_dump_json() + "\n" + suffix,
                 },
                 *history,
             ],
@@ -71,9 +73,12 @@ class StudentAgent:
                 "attempt": attempt,
             },
         )
-        lines = response.text.strip().splitlines()
-        self.resolved = bool(lines and lines[-1].strip() == "[RESOLVED]")
-        content = "\n".join(lines[:-1] if self.resolved else lines).strip()
+        check_text(response.text, turn=self.turn, role="student")
+        content = response.text.strip()
+        preceding, _, last_line = content.rpartition("\n")
+        self.resolved = last_line.strip() == "[RESOLVED]"
+        if self.resolved:
+            content = preceding.rstrip()
         if not content:
             raise ValueError("Student simulator produced no dialogue")
         return content, response

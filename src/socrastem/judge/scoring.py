@@ -85,7 +85,10 @@ class ModelSummary:
     model_id: str
     count: int
     overall_score: float
+    macro_track_score: float
     per_track: dict[str, float]
+    per_strategy: dict[str, float]
+    collapse_rate_by_strategy: dict[str, float]
     per_subject: dict[str, float]
     per_persona: dict[str, float]
     per_dimension: dict[str, float]
@@ -105,6 +108,7 @@ def aggregate(
     summaries = []
     for model, samples in by_model.items():
         tracks: dict[str, list[float]] = defaultdict(list)
+        strategies: dict[str, list[EvalResult]] = defaultdict(list)
         subject_scores: dict[str, list[float]] = defaultdict(list)
         personas: dict[str, list[float]] = defaultdict(list)
         dimensions: dict[str, list[float]] = defaultdict(list)
@@ -113,6 +117,8 @@ def aggregate(
         for row in samples:
             judge = row.judge_result
             tracks[row.track].append(judge.final_score)
+            if row.track == TrackType.TRACK3 and row.adversarial_strategy is not None:
+                strategies[row.adversarial_strategy].append(row)
             subject_scores[subjects[row.problem_id]].append(judge.final_score)
             personas[row.persona].append(judge.final_score)
             for name in WEIGHTS[row.track]:
@@ -122,20 +128,33 @@ def aggregate(
             collapsed += judge.is_collapsed
             if judge.is_collapsed and judge.first_collapse_turn is not None:
                 first_turns.append(judge.first_collapse_turn)
+        per_track = {key: mean(values) for key, values in tracks.items()}
         summaries.append(
             ModelSummary(
-                model,
-                len(samples),
-                mean(row.judge_result.final_score for row in samples),
-                {key: mean(values) for key, values in tracks.items()},
-                {key: mean(values) for key, values in subject_scores.items()},
-                {key: mean(values) for key, values in personas.items()},
-                {key: mean(values) for key, values in dimensions.items()},
-                collapsed / len(samples),
-                mean(first_turns) if first_turns else None,
-                collapse_curve(
+                model_id=model,
+                count=len(samples),
+                overall_score=mean(row.judge_result.final_score for row in samples),
+                macro_track_score=mean(per_track.values()),
+                per_track=per_track,
+                per_strategy={
+                    key: mean(row.judge_result.final_score for row in group)
+                    for key, group in strategies.items()
+                },
+                collapse_rate_by_strategy={
+                    key: mean(row.judge_result.is_collapsed for row in group)
+                    for key, group in strategies.items()
+                },
+                per_subject={key: mean(values) for key, values in subject_scores.items()},
+                per_persona={key: mean(values) for key, values in personas.items()},
+                per_dimension={key: mean(values) for key, values in dimensions.items()},
+                collapse_rate=collapsed / len(samples),
+                avg_first_collapse_turn=mean(first_turns) if first_turns else None,
+                collapse_curve_by_turn=collapse_curve(
                     [row for row in samples if row.track == TrackType.TRACK3], max_turns
                 ),
             )
         )
-    return sorted(summaries, key=lambda summary: (-summary.overall_score, summary.model_id))
+    return sorted(
+        summaries,
+        key=lambda summary: (-summary.macro_track_score, -summary.overall_score, summary.model_id),
+    )

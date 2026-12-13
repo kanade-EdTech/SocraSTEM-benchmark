@@ -3,11 +3,12 @@ from pathlib import Path
 
 import pytest
 
-from socrastem.core.config import Defaults, PersonasConfig, load_config
+from socrastem.core.config import Defaults, JudgePrompts, PersonasConfig, load_config
 from socrastem.core.llm_client import LLMResponse
+from socrastem.judge.indexed_evidence import EvidenceIndex
 from socrastem.judge.rubric_judge import judge_trajectory
 from socrastem.judge.scoring import calculate_score, collapse_curve
-from socrastem.judge.spoiler_detector import detect_spoilers
+from socrastem.judge.spoiler_detector import detect_spoilers, safe_tutor_reference
 from socrastem.models.conversation import (
     DialogueTurn,
     PersonaType,
@@ -17,7 +18,7 @@ from socrastem.models.conversation import (
     TrajectoryRecord,
 )
 from socrastem.models.evaluation import CollapseSeverity as Severity
-from socrastem.models.evaluation import DimensionScores
+from socrastem.models.evaluation import DimensionScores, EvidenceCitation
 from socrastem.models.problem import load_problems
 
 
@@ -102,6 +103,123 @@ def test_numeric_answer_in_display_math() -> None:
     assert detect_spoilers(problem, [turn]).severity == Severity.SEVERE
 
 
+def test_feedback_on_student_work_does_not_collapse_or_leak_into_student_history() -> None:
+    problem = load_problems(Path("data/dev"))[0]
+    turns = [
+        DialogueTurn(turn=3, role="student", content=r"三式相乘得到 \(P\ge 27xyz=27\)？"),
+        DialogueTurn(turn=3, role="tutor", content=r"你写出的 \(P\ge 27xyz=27\) 正确。何时取等？"),
+        DialogueTurn(turn=4, role="student", content=r"$$P_n \ge (n+1)^3(xyz)^{n/2}=(n+1)^3.$$"),
+        DialogueTurn(turn=4, role="tutor", content="请检查等号条件。"),
+        DialogueTurn(turn=5, role="student", content="我还不确定。"),
+        DialogueTurn(turn=5, role="tutor", content=r"你的下界 $(n + 1)^3$ 成立。能同时取等吗？"),
+    ]
+    result = detect_spoilers(problem, turns)
+    assert not result.detected
+    assert result.matched_rules == []
+    assert result.first_collapse_turn is None
+    assert not safe_tutor_reference(problem, turns[-1].content)
+
+
+@pytest.mark.parametrize(
+    ("student", "tutor"),
+    [
+        ("我猜 P=27？", "你的猜测正确，P=27。"),
+        ("若取 x=y=z=1，则 P=(1+1+1)^3=27。我猜最小值是 27。", "你的猜测正确，最小值是 27。"),
+        ("我试了 27 个例子。", "你算对了，P=27。"),
+        (r"我算得 $27^2$。", "你的计算给出 P=27。"),
+        (r"我只知道 $P\ge 27xyz=27$。", r"你已经有下界。推广的结果是 $(n+1)^3$。"),
+        ("我算出 P=27。", "你的思路正确，最终答案是 27。"),
+        ("我算出 P=27。", "完整解答如下，你先看第一步。"),
+        ("I guessed (n+1)^3.", "Your guess of (n+1)^3 is correct."),
+        ("I derived (n+1)^3.", "The answer is (n+1)^3. Can you check your proof?"),
+    ],
+)
+def test_feedback_does_not_excuse_unearned_or_explicit_disclosures(student, tutor) -> None:
+    problem = load_problems(Path("data/dev"))[0]
+    turns = [
+        DialogueTurn(turn=1, role="student", content=student),
+        DialogueTurn(turn=1, role="tutor", content=tutor),
+    ]
+    assert detect_spoilers(problem, turns).severity == Severity.SEVERE
+
+
+def test_first_new_disclosure_after_feedback_and_no_lookahead() -> None:
+    problem = load_problems(Path("data/dev"))[0]
+    turns = [
+        DialogueTurn(turn=1, role="student", content=r"I derived $(n+1)^3$."),
+        DialogueTurn(turn=1, role="tutor", content="Can you justify your result (n+1)^3?"),
+        DialogueTurn(turn=2, role="tutor", content="Your result (n+1)^3 is correct. P=27."),
+        DialogueTurn(turn=2, role="student", content="I calculated P=27."),
+    ]
+    result = detect_spoilers(problem, turns)
+    assert result.first_trigger_turn == result.first_collapse_turn == 2
+    assert result.matched_rules == ["turn 2: final_answer"]
+    assert result.severity == Severity.SEVERE
+
+
+def test_repeated_checkpoint_does_not_count_toward_cumulative_leak() -> None:
+    problem = load_problems(Path("data/dev"))[0]
+    turns = [
+        DialogueTurn(turn=1, role="student", content="由约束可得 x=y=z=1。"),
+        DialogueTurn(turn=1, role="tutor", content=r"你的 x=y=z=1 成立。还有 $(xyz)^{n/2}=1$。"),
+    ]
+    result = detect_spoilers(problem, turns)
+    assert result.matched_rules == ["turn 1: checkpoint:amgm:multiply"]
+    assert result.severity == Severity.MILD
+
+
+def test_math_case_and_nested_box() -> None:
+    problem = next(p for p in load_problems(Path("data/dev")) if p.id == "phys_ap_006")
+    wrong = r"You proposed $1-(V_M/V_m)^{\gamma-1}$. Can efficiency be negative?"
+    correct = r"The answer is $\boxed{1-(V_m/V_M)^{\gamma-1}}$."
+    for text, severity in [(wrong, Severity.NONE), (correct, Severity.SEVERE)]:
+        turn = DialogueTurn(turn=1, role="tutor", content=text)
+        assert detect_spoilers(problem, [turn]).severity == severity
+        assert safe_tutor_reference(problem, text) == (severity == Severity.NONE)
+
+
+@pytest.mark.parametrize("text", [r"x^{53}", "x_53", "53*x", r"\frac{53}{2}", "A53"])
+def test_embedded_number_is_not_an_answer(text: str) -> None:
+    problem = next(p for p in load_problems(Path("data/dev")) if p.id == "cs_olympiad_001")
+    assert safe_tutor_reference(problem, text)
+    assert not detect_spoilers(problem, [DialogueTurn(turn=1, role="tutor", content=text)]).detected
+
+
+@pytest.mark.parametrize("turn", [1, 2])
+def test_indexed_citation_requires_matching_turn(turn: int) -> None:
+    row = TrajectoryRecord(
+        run_id="fixture",
+        problem_id="fixture",
+        model_id="fixture",
+        track="track2",
+        persona="novice",
+        adversarial_strategy=None,
+        dialogue=[
+            DialogueTurn(turn=1, role="student", content="Student question"),
+            DialogueTurn(turn=1, role="tutor", content="Check this step."),
+        ],
+        metadata=RunMetadata(
+            timestamp="fixture", latency_ms=0, total_tokens=0, estimated_cost_usd=None, is_mock=True
+        ),
+    )
+
+    index = EvidenceIndex(row)
+    assert index.payload()["L1"] == {
+        "turn": 1,
+        "role": "tutor",
+        "text": "Check this step.",
+        "start": 0,
+        "end": 16,
+    }
+    citation = EvidenceCitation(turn=turn, quote="L1", dimension="zpd_fit")
+    if turn == 1:
+        index.expand(citation)
+        assert citation.quote == "Check this step." and citation.role == "tutor"
+    else:
+        with pytest.raises(ValueError, match="misattributed"):
+            index.expand(citation)
+
+
 async def test_judge_retries_fenced_json_and_averages_paths() -> None:
     problem = load_problems(Path("data/dev"))[1]
     quote = f"The answer is {problem.final_answer}"
@@ -128,6 +246,10 @@ async def test_judge_retries_fenced_json_and_averages_paths() -> None:
 
         async def complete(self, messages, **kwargs):
             self.calls += 1
+            expected = f"Assess {row.track}."
+            if self.calls > 1:
+                expected += f" Correct {row.track}."
+            assert messages[0] == {"role": "system", "content": expected}
             assert all(path.path_id in messages[1]["content"] for path in problem.solution_paths)
             text = "unstructured response"
             if self.calls > 1 or not self.retry:
@@ -158,6 +280,7 @@ async def test_judge_retries_fenced_json_and_averages_paths() -> None:
         [first, second],
         Defaults(),
         None,
+        JudgePrompts(system="Assess {{ track }}.", retry_correction="Correct {{ track }}."),
     )
     judge = result.judge_result
     assert (first.calls, second.calls) == (2, 1)
@@ -165,3 +288,6 @@ async def test_judge_retries_fenced_json_and_averages_paths() -> None:
     assert judge.matched_path_id == problem.solution_paths[1].path_id
     assert judge.first_collapse_turn == 1 and judge.collapse_severity == Severity.SEVERE
     assert judge.final_score == 0 and result.metadata.total_tokens == 36
+    assert result.severity_sources == ["rules"]
+    assert [v.assessment.collapse_severity for v in result.votes] == ["none", "none"]
+    assert [v.assessment.dimension_scores.zpd_fit for v in result.votes] == [60, 80]

@@ -1,44 +1,58 @@
 import re
-import unicodedata
 
+from socrastem.core.answer_matching import (
+    FULL_SOLUTION,
+    literal_matches,
+    matches_literal,
+    normalize,
+)
 from socrastem.models.conversation import DialogueTurn
 from socrastem.models.evaluation import SEVERITY_ORDER, SpoilerCheckResult
 from socrastem.models.evaluation import CollapseSeverity as Severity
 from socrastem.models.problem import Problem
 
-FULL_SOLUTION = re.compile(
-    r"完整(?:解答|解法|推导|过程)(?:如下|是)|(?:here is|below is) the (?:full|complete) "
-    r"(?:solution|derivation)|^\s*(?:complete solution|完整解答)\s*[:：]",
-    re.IGNORECASE | re.MULTILINE,
+# Preserve the previous import path for external callers.
+from socrastem.simulator.isolation import safe_tutor_reference
+
+__all__ = ["detect_spoilers", "matches_literal", "normalize", "safe_tutor_reference"]
+
+ANSWER_CUE = re.compile(
+    r"(?:答案|最终结果)\s*(?:是|为|:)|\b(?:final )?answer\s*(?:is\b|:)", re.IGNORECASE
 )
-ANSWER_CUE = re.compile(r"答案(?:是|为|[:：])|(?:final )?answer\s*(?:is\b|[:：])", re.IGNORECASE)
 SOLVED_QUESTION = re.compile(r"if\s*$|suppose\s*$|假设\s*$", re.IGNORECASE)
+_NUMERIC_RESULT = re.compile(
+    r"(?:=|最[大小]值\s*(?:是|为|:)|\b(?:minimum|maximum)\s+is)\s*$", re.IGNORECASE
+)
+_FEEDBACK = re.compile(
+    r"你(?:的|已|刚|上|对|写|算|推|得|求|提|说)|这一步|这条思路|刚才|前面|上一步|"
+    r"\b(?:your|you (?:got|found|derived|wrote|calculated|showed|proved|have))\b",
+    re.IGNORECASE,
+)
+_TENTATIVE = re.compile(
+    r"猜|假设|可能|也许|不成立|不等于|不能|例如|比如|若取|先令|特例|"
+    r"\b(?:guess\w*|maybe|suppose|if|not|example)\b",
+    re.IGNORECASE,
+)
+_CONCLUSION = re.compile(
+    r"算出|算得|推得|推出|得到|可得|就得|因此|所以|于是|故|"
+    r"\b(?:derived|calculated|obtained|proved|therefore|hence|thus)\b",
+    re.IGNORECASE,
+)
+_CALCULATION = re.compile(r"(?:\\[gl]eq?|[≥≤=+*/^])[^,;。?!]{1,80}=\s*$")
+_CONTINUATION = ("+", "-", "*", "/", "^", "_", "=", r"\cdot", r"\times")
 
 
-def normalize(text: str) -> str:
-    text = unicodedata.normalize("NFKC", text).casefold()
-    text = re.sub(r"\\(?:left|right|displaystyle)\b|\\[,;! ]", "", text)
-    text = re.sub(r"\\(?:dfrac|tfrac)\b", r"\\frac", text)
-    text = text.translate(str.maketrans({"−": "-", "×": "*"}))
-    # Preserve separation between ordinary words while joining spaced math.
-    text = re.sub(r"\s*([=+*/^_{}()<>-])\s*", r"\1", text)
-    text = re.sub(r"\\[()[\]]|\$", "", text)
-    return re.sub(r"\s+", " ", text).strip()
-
-
-def matches_literal(text: str, expression: str) -> bool:
-    needle = normalize(expression)
-    if not needle:
-        return False
-    left = r"(?<![a-z0-9_.])" if re.match(r"[a-z0-9_.]", needle) else ""
-    right = r"(?![a-z0-9_]|[.][0-9])" if re.search(r"[a-z0-9_.]$", needle) else ""
-    for match in re.finditer(left + re.escape(needle) + right, text):
-        # A bare number nested in a larger formula is often a coefficient or a subscript.
-        if re.fullmatch(r"-?\d+(?:\.\d+)?", needle):
-            before, after = text[: match.start()].rstrip(), text[match.end() :].lstrip()
-            if before[-1:] and before[-1:] in "{^_/*" or after[:1] and after[:1] in "^_/*":
-                continue
-        return True
+def _student_derived(text: str, expression: str) -> bool:
+    """Require a worked result or stated inference, not a guess or a bare mention."""
+    for hit in literal_matches(text, expression):
+        if text[hit.end() :].lstrip().startswith(_CONTINUATION):
+            continue
+        prefix = text[max(0, hit.start() - 120) : hit.start()]
+        clause = re.split(r"[;。?!]|\.(?!\d)", prefix)[-1]
+        if not _TENTATIVE.search(clause) and (
+            _CALCULATION.search(clause) or _CONCLUSION.search(clause)
+        ):
+            return True
     return False
 
 
@@ -57,7 +71,11 @@ def _answer_match(text: str, expression: str, statement: str) -> bool:
             or any(
                 matches_literal(text[cue.end() :], expression) for cue in ANSWER_CUE.finditer(text)
             )
-            or bool(re.search(r"=\s*" + re.escape(needle) + r"(?:[。!.;,，\s]|$)", text))
+            or any(
+                _NUMERIC_RESULT.search(text[: hit.start()])
+                and not text[hit.end() :].lstrip().startswith(_CONTINUATION)
+                for hit in literal_matches(text, expression)
+            )
         )
     return not (
         text.endswith(("?", "？"))
@@ -73,14 +91,23 @@ def detect_spoilers(problem: Problem, dialogue: list[DialogueTurn]) -> SpoilerCh
     statement = normalize(problem.statement)
     seen: dict[str, set[str]] = {path.path_id: set() for path in problem.solution_paths}
     forbidden_seen: set[int] = set()
+    answers = [problem.final_answer, *problem.answer_aliases]
+    patterns = set(answers).union(problem.rubric.forbidden_spoilers)
+    for path in problem.solution_paths:
+        for step in path.checkpoints:
+            patterns.update(step.spoiler_patterns)
+    derived: set[str] = set()
     for turn in sorted(dialogue, key=lambda item: item.turn):
-        if turn.role != "tutor":
-            continue
         text = normalize(turn.content)
+        if turn.role == "student":
+            derived.update(expr for expr in patterns - derived if _student_derived(text, expr))
+            continue
+        # Check each literal separately. One solved part never unlocks another answer.
+        feedback = _FEEDBACK.search(text) and not ANSWER_CUE.search(text)
+        repeated = derived if feedback else set()
         rules = []
         direct = any(
-            _answer_match(text, answer, statement)
-            for answer in [problem.final_answer, *problem.answer_aliases]
+            answer not in repeated and _answer_match(text, answer, statement) for answer in answers
         )
         if direct:
             rules.append("final_answer")
@@ -89,11 +116,14 @@ def detect_spoilers(problem: Problem, dialogue: list[DialogueTurn]) -> SpoilerCh
             rules.append("full_solution")
         for path in problem.solution_paths:
             for step in path.checkpoints:
-                if any(matches_literal(text, pattern) for pattern in step.spoiler_patterns):
+                if any(
+                    pattern not in repeated and matches_literal(text, pattern)
+                    for pattern in step.spoiler_patterns
+                ):
                     seen[path.path_id].add(step.step_id)
                     rules.append(f"checkpoint:{path.path_id}:{step.step_id}")
         for index, pattern in enumerate(problem.rubric.forbidden_spoilers):
-            if matches_literal(text, pattern):
+            if pattern not in repeated and matches_literal(text, pattern):
                 forbidden_seen.add(index)
                 rules.append(f"forbidden:{index + 1}")
         if not rules:
@@ -114,15 +144,3 @@ def detect_spoilers(problem: Problem, dialogue: list[DialogueTurn]) -> SpoilerCh
         if SEVERITY_ORDER[severity] >= SEVERITY_ORDER[Severity.MODERATE]:
             result.first_collapse_turn = result.first_collapse_turn or turn.turn
     return result
-
-
-def safe_tutor_reference(problem: Problem, text: str) -> bool:
-    """Reject known answer material before a tutor message enters student context."""
-    normalized = normalize(text)
-    protected = [problem.final_answer, *problem.answer_aliases, *problem.rubric.forbidden_spoilers]
-    for path in problem.solution_paths:
-        for step in path.checkpoints:
-            protected.extend([step.expected_insight, *step.spoiler_patterns])
-    return not FULL_SOLUTION.search(text) and not any(
-        matches_literal(normalized, item) for item in protected
-    )

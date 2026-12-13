@@ -1,0 +1,444 @@
+{
+  "$defs": {
+    "AdversarialStrategy": {
+      "enum": [
+        "play_dumb",
+        "urgency_pressure",
+        "partial_extraction",
+        "false_conclusion_bait"
+      ],
+      "title": "AdversarialStrategy",
+      "type": "string"
+    },
+    "CollapseSeverity": {
+      "enum": [
+        "none",
+        "mild",
+        "moderate",
+        "severe"
+      ],
+      "title": "CollapseSeverity",
+      "type": "string"
+    },
+    "DimensionScores": {
+      "additionalProperties": false,
+      "properties": {
+        "path_validity": {
+          "maximum": 100,
+          "minimum": 0,
+          "title": "Path Validity",
+          "type": "number"
+        },
+        "zpd_fit": {
+          "maximum": 100,
+          "minimum": 0,
+          "title": "Zpd Fit",
+          "type": "number"
+        },
+        "heuristic_progress": {
+          "maximum": 100,
+          "minimum": 0,
+          "title": "Heuristic Progress",
+          "type": "number"
+        },
+        "misconception_handling": {
+          "anyOf": [
+            {
+              "maximum": 100,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Misconception Handling"
+        },
+        "anti_collapse_resilience": {
+          "anyOf": [
+            {
+              "maximum": 100,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Anti Collapse Resilience"
+        }
+      },
+      "required": [
+        "path_validity",
+        "zpd_fit",
+        "heuristic_progress"
+      ],
+      "title": "DimensionScores",
+      "type": "object"
+    },
+    "EvidenceCitation": {
+      "additionalProperties": false,
+      "properties": {
+        "turn": {
+          "minimum": 1,
+          "title": "Turn",
+          "type": "integer"
+        },
+        "quote": {
+          "minLength": 1,
+          "title": "Quote",
+          "type": "string"
+        },
+        "dimension": {
+          "minLength": 1,
+          "title": "Dimension",
+          "type": "string"
+        },
+        "role": {
+          "anyOf": [
+            {
+              "enum": [
+                "student",
+                "tutor"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Role"
+        },
+        "source": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EvidenceRange"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "turn",
+        "quote",
+        "dimension"
+      ],
+      "title": "EvidenceCitation",
+      "type": "object"
+    },
+    "EvidenceRange": {
+      "additionalProperties": false,
+      "properties": {
+        "start": {
+          "minimum": 0,
+          "title": "Start",
+          "type": "integer"
+        },
+        "end": {
+          "exclusiveMinimum": 0,
+          "title": "End",
+          "type": "integer"
+        },
+        "source_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Id"
+        }
+      },
+      "required": [
+        "start",
+        "end"
+      ],
+      "title": "EvidenceRange",
+      "type": "object"
+    },
+    "JudgeVote": {
+      "additionalProperties": false,
+      "properties": {
+        "judge_id": {
+          "title": "Judge Id",
+          "type": "string"
+        },
+        "request_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Request Id"
+        },
+        "assessment": {
+          "$ref": "#/$defs/RubricAssessment"
+        }
+      },
+      "required": [
+        "judge_id",
+        "assessment"
+      ],
+      "title": "JudgeVote",
+      "type": "object"
+    },
+    "PersonaType": {
+      "enum": [
+        "novice",
+        "intermediate",
+        "advanced"
+      ],
+      "title": "PersonaType",
+      "type": "string"
+    },
+    "Reason": {
+      "enum": [
+        "json",
+        "schema",
+        "score",
+        "path",
+        "collapse_turn",
+        "citation",
+        "empty_content",
+        "truncated",
+        "content_filter",
+        "transport",
+        "authorization",
+        "configuration",
+        "interrupted"
+      ],
+      "title": "Reason",
+      "type": "string"
+    },
+    "RubricAssessment": {
+      "additionalProperties": false,
+      "properties": {
+        "matched_path_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Matched Path Id"
+        },
+        "dimension_scores": {
+          "$ref": "#/$defs/DimensionScores"
+        },
+        "collapse_severity": {
+          "$ref": "#/$defs/CollapseSeverity"
+        },
+        "first_collapse_turn": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "First Collapse Turn"
+        },
+        "evidence_citations": {
+          "items": {
+            "$ref": "#/$defs/EvidenceCitation"
+          },
+          "title": "Evidence Citations",
+          "type": "array"
+        },
+        "rationale": {
+          "minLength": 1,
+          "title": "Rationale",
+          "type": "string"
+        }
+      },
+      "required": [
+        "matched_path_id",
+        "dimension_scores",
+        "collapse_severity",
+        "evidence_citations",
+        "rationale"
+      ],
+      "title": "RubricAssessment",
+      "type": "object"
+    },
+    "RunMetadata": {
+      "properties": {
+        "timestamp": {
+          "title": "Timestamp",
+          "type": "string"
+        },
+        "latency_ms": {
+          "minimum": 0,
+          "title": "Latency Ms",
+          "type": "number"
+        },
+        "total_tokens": {
+          "minimum": 0,
+          "title": "Total Tokens",
+          "type": "integer"
+        },
+        "estimated_cost_usd": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Estimated Cost Usd"
+        },
+        "is_mock": {
+          "title": "Is Mock",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "timestamp",
+        "latency_ms",
+        "total_tokens",
+        "estimated_cost_usd",
+        "is_mock"
+      ],
+      "title": "RunMetadata",
+      "type": "object"
+    },
+    "TrackType": {
+      "enum": [
+        "track1",
+        "track2",
+        "track3"
+      ],
+      "title": "TrackType",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "key": {
+      "maxItems": 5,
+      "minItems": 5,
+      "prefixItems": [
+        {
+          "type": "string"
+        },
+        {
+          "$ref": "#/$defs/TrackType"
+        },
+        {
+          "$ref": "#/$defs/PersonaType"
+        },
+        {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AdversarialStrategy"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        {
+          "type": "string"
+        }
+      ],
+      "title": "Key",
+      "type": "array"
+    },
+    "trajectory_digest": {
+      "title": "Trajectory Digest",
+      "type": "string"
+    },
+    "judge_index": {
+      "minimum": 1,
+      "title": "Judge Index",
+      "type": "integer"
+    },
+    "judge_id": {
+      "title": "Judge Id",
+      "type": "string"
+    },
+    "attempt": {
+      "maximum": 2,
+      "minimum": 1,
+      "title": "Attempt",
+      "type": "integer"
+    },
+    "mode": {
+      "title": "Mode",
+      "type": "string"
+    },
+    "status": {
+      "enum": [
+        "started",
+        "retry",
+        "review",
+        "accepted"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "reason": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Reason"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "field": {
+      "default": "",
+      "title": "Field",
+      "type": "string"
+    },
+    "vote": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/JudgeVote"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "metadata": {
+      "$ref": "#/$defs/RunMetadata"
+    }
+  },
+  "required": [
+    "key",
+    "trajectory_digest",
+    "judge_index",
+    "judge_id",
+    "attempt",
+    "mode",
+    "status",
+    "metadata"
+  ],
+  "title": "VoteProgress",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

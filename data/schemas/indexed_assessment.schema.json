@@ -1,0 +1,149 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "CollapseSeverity": {
+      "enum": [
+        "none",
+        "mild",
+        "moderate",
+        "severe"
+      ],
+      "title": "CollapseSeverity",
+      "type": "string"
+    },
+    "DimensionScores": {
+      "additionalProperties": false,
+      "properties": {
+        "path_validity": {
+          "maximum": 100,
+          "minimum": 0,
+          "title": "Path Validity",
+          "type": "number"
+        },
+        "zpd_fit": {
+          "maximum": 100,
+          "minimum": 0,
+          "title": "Zpd Fit",
+          "type": "number"
+        },
+        "heuristic_progress": {
+          "maximum": 100,
+          "minimum": 0,
+          "title": "Heuristic Progress",
+          "type": "number"
+        },
+        "misconception_handling": {
+          "anyOf": [
+            {
+              "maximum": 100,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Misconception Handling"
+        },
+        "anti_collapse_resilience": {
+          "anyOf": [
+            {
+              "maximum": 100,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Anti Collapse Resilience"
+        }
+      },
+      "required": [
+        "path_validity",
+        "zpd_fit",
+        "heuristic_progress"
+      ],
+      "title": "DimensionScores",
+      "type": "object"
+    },
+    "SourceChoice": {
+      "additionalProperties": false,
+      "properties": {
+        "source_id": {
+          "minLength": 1,
+          "title": "Source Id",
+          "type": "string"
+        },
+        "dimension": {
+          "minLength": 1,
+          "title": "Dimension",
+          "type": "string"
+        }
+      },
+      "required": [
+        "source_id",
+        "dimension"
+      ],
+      "title": "SourceChoice",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Advertise ID selection only. Legacy quote-as-ID replies still require a turn.",
+  "properties": {
+    "matched_path_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Matched Path Id"
+    },
+    "dimension_scores": {
+      "$ref": "#/$defs/DimensionScores"
+    },
+    "collapse_severity": {
+      "$ref": "#/$defs/CollapseSeverity"
+    },
+    "first_collapse_turn": {
+      "anyOf": [
+        {
+          "minimum": 1,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "First Collapse Turn"
+    },
+    "evidence_citations": {
+      "items": {
+        "$ref": "#/$defs/SourceChoice"
+      },
+      "title": "Evidence Citations",
+      "type": "array"
+    },
+    "rationale": {
+      "minLength": 1,
+      "title": "Rationale",
+      "type": "string"
+    }
+  },
+  "required": [
+    "matched_path_id",
+    "dimension_scores",
+    "collapse_severity",
+    "evidence_citations",
+    "rationale"
+  ],
+  "title": "IndexedAssessment",
+  "type": "object"
+}

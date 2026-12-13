@@ -1,9 +1,16 @@
 # SocraSTEM development data
 
-The Phase 0 development set has 20 original seed items, with 10 each in math and physics.
-Each subject has seven Chinese and three English items, with three AP, four Olympiad and
-three undergraduate items. Each item includes two annotated derivations and one
-misconception per persona. A seed can be placed in a JSON object, a JSON array, or one
+The development set contains 30 seed items. Each has two annotated derivations and one
+misconception per persona. The [dataset card](../../docs/DATASET_CARD.md) lists each item and its paths.
+
+| Subject | Items | Chinese | English | AP | Olympiad | Undergrad |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Math | 10 | 7 | 3 | 3 | 4 | 3 |
+| Physics | 10 | 7 | 3 | 3 | 4 | 3 |
+| Chemistry | 5 | 3 | 2 | 1 | 2 | 2 |
+| Computer science (algorithms) | 5 | 3 | 2 | 2 | 2 | 1 |
+
+A seed can be placed in a JSON object, a JSON array, or one
 JSONL record. Run `socra-eval validate data/dev --fail-on-duplicates` after editing.
 
 ## Authoring and review

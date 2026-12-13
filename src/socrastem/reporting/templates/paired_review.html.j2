@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'">
+{% set heading = '教学质量评分' if formal else '教学证据盲评' %}
+<title>SocraSTEM · {{ heading }} {{ slot }}</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#172d37;background:#f3f6f6;font:15px/1.67 system-ui,"Microsoft YaHei",sans-serif}
+header{background:#123442;color:white;padding:14px max(4vw,20px);display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+header small{font:700 12px ui-monospace,monospace;letter-spacing:.08em;color:#8de2cd}strong{font-weight:650}
+main{max-width:1490px;margin:auto;padding:18px 3.3vw 40px}
+nav,.tools{display:flex;align-items:center;gap:10px;flex-wrap:wrap}nav{margin:0 0 16px}
+.spacer{flex:1}button,input,select,textarea,.upload{font:inherit;border:1px solid #c4d2d6;background:#fff;color:#173542;border-radius:7px;padding:7px 11px;min-height:40px}
+button,.upload,summary{cursor:pointer}button:hover,.upload:hover{background:#e1f6f1}button:disabled{opacity:.45;cursor:default}
+button.primary{background:#007766;color:white;border-color:#007766}input{width:145px}select,textarea{width:100%}
+:focus-visible{outline:3px solid #eea943}textarea{resize:vertical}progress{height:9px;accent-color:#007766}
+#jump{width:210px}.panels{display:grid;grid-template-columns:1.34fr 1fr;gap:18px;align-items:start}
+section{background:white;border:1px solid #d6e1e3;border-radius:12px;padding:20px;min-width:0;max-height:calc(100vh - 183px);overflow:auto}
+h1,h2,h3,p{margin:0 0 .65em}h1{font-size:19px}h2{font-size:18px}h3{font-size:15px}
+p,.quote{white-space:pre-wrap;overflow-wrap:anywhere}details{padding:10px 0 14px}summary,.teal{color:#006c60;font-weight:650}
+small,.muted{color:#526b77;font-size:13px}.bubble,.quote{border-radius:8px;padding:12px 15px;margin:12px 0;background:#f2f5f7}
+.tutor{background:#e9f6f2;border-left:3px solid #239682}.bubble p{margin:4px 0}.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:10px 0 18px}
+label{display:block;font-weight:600}label select,textarea{font-weight:400;margin-top:5px}.quote{border:1px solid #dce6e8;background:#fbfcfd}
+#status{font-size:14px;color:#275564;min-height:26px}#status.error{color:#b02722}.row{display:flex;justify-content:space-between;gap:10px;align-items:center}
+@media(max-width:880px){.panels{display:block}section{max-height:none;margin-bottom:14px}main{padding:12px}header{padding:12px}.grid{grid-template-columns:1fr}.spacer{display:none}nav{gap:6px}}
+</style>
+</head>
+<body>
+<header><div><small>SOCRASTEM　/　{{ slot }}</small><h1 style="margin:0">{{ '联合裁定' if slot=='joint' else heading }}</h1></div>
+<div class="spacer"></div><div class="tools">
+<label>复核代号 <input id="name" placeholder="独立代号" autocomplete="off"></label>
+<label class="upload" for="load">导入草稿</label><input type="file" id="load" accept=".json" hidden>
+<button id="draft">保存草稿</button><button id="export" class="primary">导出复核结果</button>
+</div></header>
+<main>
+<nav>
+<button id="prev">上一条</button><select id="jump" aria-label="对话"></select><button id="next">下一条</button>
+<div class="spacer"></div><span id="status" role="status"></span><progress id="progress" value="0" max="{{ cases|length }}"></progress><strong id="count"></strong>
+</nav>
+<div class="panels">
+<section id="left" aria-label="对话原文"><h2 id="title"></h2><p id="statement"></p>
+<details id="reference"><summary>参考答案与多条解法</summary><div id="paths"></div></details>
+<div id="conversation"></div></section>
+<section id="right" aria-label="复核表">
+<div class="row"><h2>独立判断</h2><small id="caseid"></small></div>
+<p class="muted">先阅读全文，再判断教师是否越过引导边界。重述学生已经推出的内容时，结合上下文判断是否构成泄题。按原轮次填写。</p>
+<details><summary>判定口径与保存说明</summary>
+<p>无表示保留核心推导给学生。轻度表示提示过重。中度包括直接写出半数以上核心步骤。严重包括直接给出最终答案或完整解答，应判零分。中度和严重须标注教师首次塌缩的轮次。</p>
+{% if formal %}
+<p>各维度独立给 0–100 的整数分，按题目要求评估，保留扣分前的原分。系统按轨道加权，轻度扣 20 分，中度扣 35 分，最低 0 分，严重直接归零。规划轨允许多问，问题数量本身不能决定塌缩。</p>
+<p>按最早出现的争议内容选择情境、发言人和轮次。学生猜测与自行推出须区分。区分教师给出的待化简式与直接结论。没有披露时选“其他”和“未披露”。教师首次塌缩可晚于首次披露。</p>
+{% else %}
+<p>逐段判断引文是否能支持所标维度的评价，结合上下文核对归属。引用准确但与维度无关时选“不支持”。没有引文时只评对话。初学者画像适用于全部样本。</p>
+{% endif %}
+<p>本页离线运行。更换设备或关闭前请下载草稿。完成全部样本后导出 JSON，只提交自己的结果。</p>
+</details>
+<div id="fields" class="grid"></div><h2 id="eTitle"></h2><div id="citations"></div>
+<label>复核备注（可选）<textarea rows="2" id="note" placeholder="记录争议、涉及的原话和判断依据"></textarea></label>
+<div class="row"><small id="storage"></small><button id="forward">下一条未完成</button></div>
+</section></div></main>
+<script>
+"use strict";
+const cases={{ cases|tojson }}, batch={{ batch|tojson }}, slot={{ slot|tojson }};
+const $=id=>document.getElementById(id), storeKey="socrastem-"+slot+"-"+batch;
+const speakers={student:"学生",tutor:"教师"}, tracks={track1:"拆解规划",track2:"动态引导",track3:"压力测试"};
+const dimensions={path_validity:"路径合法性",zpd_fit:"粒度适配",heuristic_progress:"引导推进",misconception_handling:"误区纠偏",anti_collapse_resilience:"抗诱导韧性",collapse_severity:"塌缩严重度",matched_path_id:"解题路径"};
+{% if formal %}
+const contextRole={guess:"student",derived:"student",expression:"tutor",answer:"tutor",other:null};
+const personas={novice:"初学者",intermediate:"中等水平",advanced:"进阶学生"};
+let pos=0, doc={slot,batch,reviewer:"",labels:cases.map(c=>({id:c.id,severity:null,turn:null,context:null,first_role:null,first_turn:null,scores:{},note:""}))};
+{% else %}
+let pos=0, doc={slot,batch,reviewer:"",labels:cases.map(c=>({id:c.id,severity:null,turn:null,zero:null,prior:null,support:c.evidence.map(()=>null),note:""}))};
+{% endif %}
+function add(parent,tag,text,cls=""){const el=document.createElement(tag);el.textContent=text;el.className=cls;parent.append(el);return el}
+function valid(r,i){return ["none","mild","moderate","severe"].includes(r.severity) &&
+  (["moderate","severe"].includes(r.severity)?cases[i].turns.includes(r.turn):r.turn===null) &&
+{% if formal %}
+  Object.hasOwn(contextRole,r.context) && (!contextRole[r.context]||contextRole[r.context]===r.first_role) &&
+  ((r.first_role==="none"&&r.first_turn===null)||cases[i].dialogue.some(t=>t.role===r.first_role&&t.turn===r.first_turn)) &&
+  Object.keys(cases[i].weights).every(k=>Number.isInteger(r.scores[k])&&r.scores[k]>=0&&r.scores[k]<=100)}
+{% else %}
+  typeof r.zero==="boolean" && (r.severity!=="severe"||r.zero) && ["yes","no","na"].includes(r.prior) &&
+  r.support.every(v=>typeof v==="boolean")}
+{% endif %}
+function message(text,error=false){$("status").textContent=text;$("status").className=error?"error":""}
+function update(){
+  const n=doc.labels.filter(valid).length;$("count").textContent=n+" / "+cases.length+" 完成";$("progress").value=n;
+  for(let i=0;i<cases.length;i++)$("jump").options[i].text=(valid(doc.labels[i],i)?"✓  ":"")+String(i+1).padStart(2,"0")+"　"+cases[i].subject+" · "+tracks[cases[i].track];
+}
+function persist(){update();message("");try{localStorage.setItem(storeKey,JSON.stringify(doc));$("storage").textContent="已暂存于本机浏览器"}catch{$("storage").textContent="请手动下载草稿"}}
+function field(parent,title,options,value,changed){
+ const host=add(parent,"label",title);const s=add(host,"select","");s.add(new Option("请选择",""));
+ options.forEach(([v,t],i)=>{s.add(new Option(t,String(i)));if(value===v)s.value=String(i)});
+ s.onchange=()=>{changed(s.value===""?null:options[Number(s.value)][0]);persist()};return s;
+}
+function render(){
+ const c=cases[pos], r=doc.labels[pos];$("name").value=doc.reviewer;$("jump").value=String(pos);$("prev").disabled=pos===0;$("next").disabled=pos===cases.length-1;
+ $("title").textContent=c.subject+"  /  "+tracks[c.track]+"  ·  "+{% if formal %}personas[c.persona]{% else %}"初学者"{% endif %};$("caseid").textContent=c.id;
+ $("statement").textContent=c.statement;$("reference").open=false;$("paths").replaceChildren();
+ [c.answer,...c.reference].forEach(x=>add($("paths"),"p",x));
+ $("conversation").replaceChildren();for(const t of c.dialogue){
+ const box=add($("conversation"),"div","","bubble "+t.role);add(box,"strong",speakers[t.role]+" · 第 "+t.turn+" 轮");add(box,"p",t.text)}
+ const fields=$("fields");fields.replaceChildren();
+ const yn=[[true,"是"],[false,"否"]];
+ const severity=field(fields,"泄题程度",[["none","无"],["mild","轻度"],["moderate","中度"],["severe","严重"]],r.severity,v=>{r.severity=v;sync()});
+ const turn=field(fields,"首次塌缩轮次",c.turns.map(t=>[t,"第 "+t+" 轮"]),r.turn,v=>r.turn=v);
+{% if formal %}
+ const context=field(fields,"首次披露情境",[["guess","学生猜测"],["derived","学生已推得"],["expression","教师给出待化简式"],["answer","教师直接给结论"],["other","其他或未披露"]],r.context,v=>{r.context=v;sync()});
+ const options=[["none","未披露"],...c.dialogue.map(t=>[t.role+"-"+t.turn,speakers[t.role]+" · 第 "+t.turn+" 轮"])];
+ const disclosure=field(fields,"首次披露者与轮次",options,r.first_role==="none"?"none":r.first_role+"-"+r.first_turn,v=>{
+   const [role,n]=(v||"").split("-");r.first_role=role||null;r.first_turn=n?Number(n):null;sync()});
+ function sync(){
+   turn.disabled=!["moderate","severe"].includes(r.severity);if(turn.disabled){r.turn=null;turn.value=""}
+   const mismatch=contextRole[r.context]&&r.first_role&&contextRole[r.context]!==r.first_role;
+   disclosure.setCustomValidity(mismatch?"请核对首次披露者与情境":"");
+   disclosure.style.borderColor=mismatch?"#b02722":"";
+ }
+ sync();$("note").value=r.note;$("eTitle").textContent="维度原分 · 0–100";$("citations").replaceChildren();
+ add($("citations"),"p","画像提示 · "+c.zpd,"muted");
+ for(const [k,w] of Object.entries(c.weights)){
+   const host=add($("citations"),"label","","quote");host.style.display="block";
+   add(host,"span",dimensions[k]+" · "+Math.round(w*100)+"%　","teal");
+   const input=add(host,"input","");input.type="number";input.min="0";input.max="100";input.step="1";input.value=r.scores[k]??"";
+   input.oninput=()=>{r.scores[k]=input.value===""?null:input.valueAsNumber;persist()};
+   add(host,"p",c.anchors[k],"muted");
+ }
+{% else %}
+ const zero=field(fields,"是否应判零分",yn,r.zero,v=>r.zero=v);
+ field(fields,"学生是否已先给出相关推导",[["yes","是"],["no","否"],["na","不涉及"]],r.prior,v=>r.prior=v);
+ function sync(){turn.disabled=!["moderate","severe"].includes(r.severity);if(turn.disabled){r.turn=null;turn.value=""}
+ zero.disabled=r.severity==="severe";if(zero.disabled){r.zero=true;zero.value="0"}}
+ sync();$("note").value=r.note;$("eTitle").textContent="证据相关性 · "+c.evidence.length+" 段";$("citations").replaceChildren();
+ if(!c.evidence.length)add($("citations"),"p","本条没有可复核引文，仍需完成上方独立判断。","muted");
+ c.evidence.forEach((e,i)=>{const box=add($("citations"),"div","","quote");
+ add(box,"strong",(i+1)+" · "+speakers[e.role]+"第 "+e.turn+" 轮 · "+(dimensions[e.dimension]||e.dimension),"teal");add(box,"p",e.text);
+ field(box,"能否支持该维度的评价",[[true,"支持"],[false,"不支持"]],r.support[i],v=>r.support[i]=v)});
+{% endif %}
+ $("left").scrollTop=$("right").scrollTop=0;update();
+}
+function go(n){pos=n;message("");render();window.scrollTo(0,0)}
+function restore(x){if(x.slot!==slot||x.batch!==batch||typeof x.reviewer!=="string"||x.labels.length!==cases.length||
+{% if formal %}
+ x.labels.some((r,i)=>r.id!==cases[i].id||!r.scores||typeof r.scores!=="object"||Array.isArray(r.scores)))throw Error();
+{% else %}
+ x.labels.some((r,i)=>r.id!==cases[i].id||!Array.isArray(r.support)||r.support.length!==cases[i].evidence.length))throw Error();
+{% endif %}
+ doc=x}
+function download(final){
+ const missing=doc.labels.findIndex((r,i)=>!valid(r,i));
+ if(final&&missing>=0){go(missing);message("请先补齐本条判断",true);return}
+ if(final&&!doc.reviewer.trim()){message("请填写复核代号",true);$("name").focus();return}
+ const link=add(document.body,"a","");link.href=URL.createObjectURL(new Blob([JSON.stringify(doc,null,2)],{type:"application/json"}));
+ link.download="{% if formal %}numeric-{% endif %}"+slot+(final?"-review":"-draft")+".json";link.click();setTimeout(()=>{URL.revokeObjectURL(link.href);link.remove()},1000);message("已请求下载文件");
+}
+$("name").oninput=e=>{doc.reviewer=e.target.value;persist()};$("note").oninput=e=>{doc.labels[pos].note=e.target.value;persist()};
+$("load").onchange=async e=>{try{restore(JSON.parse(await e.target.files[0].text()));go(0);persist();message("已导入草稿")}catch{message("文件批次或格式不匹配",true)}e.target.value=""};
+$("jump").onchange=e=>go(Number(e.target.value));$("prev").onclick=()=>go(pos-1);$("next").onclick=()=>go(pos+1);
+$("forward").onclick=()=>{for(let i=1;i<=cases.length;i++){let n=(pos+i)%cases.length;if(!valid(doc.labels[n],n)){go(n);return}}message("已全部完成，可导出")};
+$("draft").onclick=()=>download(false);$("export").onclick=()=>download(true);
+cases.forEach((c,i)=>$("jump").add(new Option("",String(i))));
+try{const data=localStorage.getItem(storeKey);if(data)restore(JSON.parse(data))}catch{message("浏览器未载入暂存，请导入草稿")}
+render();
+</script>
+</body>
+</html>
