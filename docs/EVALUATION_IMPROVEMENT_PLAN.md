@@ -1,6 +1,7 @@
 # SocraSTEM 真实评测改进计划
 
-2026-12-12 · Stage 2 试跑复盘与实施建议 · [总开发计划](DEVELOPMENT_PLAN.md) · [评测指南](EVALUATION_GUIDE.md)
+> 返回总导航：[README.md](../README.md) · 开发计划：[DEVELOPMENT_PLAN.md](./DEVELOPMENT_PLAN.md) · 系统架构：[ARCHITECTURE.md](./ARCHITECTURE.md) · 评测指南：[EVALUATION_GUIDE.md](./EVALUATION_GUIDE.md) · 盲评判例：[CALIBRATION_CASES.md](./CALIBRATION_CASES.md)  
+> 2026-12-12 启动 · 2026-12-13 持续更新 · Stage 2 试跑复盘与实施建议
 
 **进度 · 2026-12-13**　前三阶段 P0-1 至 P0-3 已通过离线验收。第四阶段完成四科固定轨迹配对试验。B 组完成 11/24，低于预设的 23/24，暂不推广编号纠错。第五阶段已完成离线工具与存量复算。独立裁判、足量真实样本及专家复核仍待补齐。
 

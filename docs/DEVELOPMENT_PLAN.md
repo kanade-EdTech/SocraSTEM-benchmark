@@ -1,14 +1,14 @@
 # SocraSTEM-benchmark 开发计划（v2.0 实战迭代版）
 
-> 返回总导航：[README.md](../README.md) · 产品需求：[PRD-SocraSTEM-benchmark.md](./PRD-SocraSTEM-benchmark.md) · 系统架构：[ARCHITECTURE.md](./ARCHITECTURE.md) · 数据集卡片：[DATASET_CARD.md](./DATASET_CARD.md) · Codex 提示词：[CODEX_PROMPT.md](../CODEX_PROMPT.md)\
-> **文档版本**：v2.0（基于已完成验收的 Phase 0 底座与首批定性实测洞见重构）\
+> 返回总导航：[README.md](../README.md) · 产品需求：[PRD-SocraSTEM-benchmark.md](./PRD-SocraSTEM-benchmark.md) · 真实评测改进计划：[EVALUATION_IMPROVEMENT_PLAN.md](./EVALUATION_IMPROVEMENT_PLAN.md) · 系统架构：[ARCHITECTURE.md](./ARCHITECTURE.md) · 数据集卡片：[DATASET_CARD.md](./DATASET_CARD.md) · 盲评判例：[CALIBRATION_CASES.md](./CALIBRATION_CASES.md) · Codex 提示词：[CODEX_PROMPT.md](../CODEX_PROMPT.md)\
+> **文档版本**：v2.0（基于 Phase 0 底座重构，并持续追踪至 2026-12-13）\
 > **目标版本**：v1.0 正式发布（300 道公开/基准题 + 100 道私有防污染集 + 校准裁判 + 6+ 模型基线榜单）
 
 ---
 
 ## 1. 当前进度与历史基线
 
-**2026-12-12 更新**　开发集已扩至 30 道四科题，提示词配置、宏平均与分策略报告、CI 工作流、题库统计和跨切分检查脚本均已落地。两轮单题真实评测共完成 12 条评分，多题校准仍待开展。下方 Phase 0 基线和任务分解保留原始规划，近期优先级与验收以[真实评测改进计划](EVALUATION_IMPROVEMENT_PLAN.md)为准。
+**2026-12-13 更新**　Stage 1（质量收口、`configs/prompts.yaml`、宏平均与分策略报告、CI）、Stage 2.1（30 道四科双语开发集）、Stage 3.1（`dataset_stats.py` 与 `check_contamination.py`）以及真实评测改进专项 **P0-1 至 P0-3、第四阶段四科配对试验与 `evidence-v3` 修复、第五阶段离线校准工具**均已通过全量离线验收（`python scripts/verify_offline.py --cleanup`：**235 项测试全过，行覆盖率 94.92%**，30 题零告警）。近期优先级与实测门禁以 [真实评测改进计划](EVALUATION_IMPROVEMENT_PLAN.md) 为准，待补齐异家族独立裁判、50+ 真实多轮样本与双人专家盲评回收。下方 1.1–1.2 节保留 Phase 0 结束时的历史基线以便回溯。
 
 ### 1.1 已验收完成的基线（v0.1 · Phase 0 工程与数理种子集）
 - **工程与测试底座**：完成 `socrastem` 包与 `socra-eval` CLI、三轨异步引擎、物理答案隔离学生模拟器（`StudentProblemView` + `safe_tutor_reference`）、双层自动裁判、离线 SVG 诊断报告、JSONL 尾行自修复与断点续跑、以及 `verify_offline.py` / `preflight_live.py` / `export_review_sheet.py` / `calibrate_judge.py`。当前 **58 项离线单测全通过，行覆盖率 95%，`ruff` 零告警**。
@@ -26,20 +26,20 @@
 
 ## 2. 迭代路线图与里程碑（Stage 1 – Stage 5）
 
-| 阶段 | 目标版本 | 预计周期 | 核心目标 | 验收退出标准（Exit Criteria） |
+| 阶段 | 目标版本 | 当前状态 | 核心目标 | 验收退出标准（Exit Criteria） |
 | --- | :---: | :---: | --- | --- |
-| **Phase 0（已完成）** | `v0.1` | 已完成 | 工程底座、20 题数理开发集、真实预检与盲评工具、全套文档 | 58 tests / 95% 覆盖率、`verify_offline.py` 全通 |
-| **Stage 1：质量收口与可迭代底座** | `v0.2` | 1 周 | 清零 4 项验收小债；外置 `configs/prompts.yaml`；补充三轨宏平均与引用空白容错；上线 CI | 全部历史低优项归零；Prompt 变更自动触发快照防漂移；CI 全绿且覆盖率 $\ge 90\%$ |
-| **Stage 2：全四科试跑与 Pilot 校准** | `v0.3` | 1–2 周 | 开发集扩至 **30 题全四科**（+5 化学 +5 算法）；跑通 2–3 个真实模型完整 6 轮流水线并做首批专家盲评 | 30 题全四科 0 错误校验通过；真实 `is_mock: false` 报告落盘；20–30 样本 Pilot 盲评跑通 `calibrate_judge.py` |
-| **Stage 3：题库规模化与防污染治理** | `v0.8` | 3–4 周 | 建设统计与跨切分防污染脚本；规模化生产 **300 公开 + 100 私有**题库并完成双人复核 | `dataset_stats.py` 达标（数 40%/物 40%/化 10%/算 10%）；`check_contamination.py` 零泄露 |
-| **Stage 4：正式裁判校准与 v1.0 发榜** | `v1.0` | 2 周 | 50+ 样本双专家盲评达标；完成 6+ 主流模型基线与提示词消融；发布白皮书与静态榜单 | Spearman $\rho \ge 0.80$、塌缩准确率 $\ge 92\%$、3 次重跑波动 $\le \pm 1.5\%$；打 `v1.0.0` Tag |
-| **Stage 5：多模态与社区生态** | `v2.0` | 长期 | 引入原生图文多模态理科题、高阶大学专业课与社区评测提交流水线 | 多模态 Schema v2、在线提交规范发布 |
+| **Phase 0** | `v0.1` | 已完成 | 工程底座、20 题数理开发集、真实预检与盲评工具、全套文档 | 58 tests / 95% 覆盖率、`verify_offline.py` 全通 |
+| **Stage 1：质量收口与可迭代底座** | `v0.2` | 已完成 | 清零 4 项验收小债；外置 `configs/prompts.yaml`；补充三轨宏平均与引用空白容错；上线 CI | 全部历史低优项归零；Prompt 变更自动触发快照防漂移；CI 全绿且覆盖率 $\ge 90\%$ |
+| **Stage 2：全四科试跑与 Pilot 校准** | `v0.3` | 进行中（S2.1 / P0-1~P0-3 / 配对试跑已完成） | 开发集扩至 **30 题全四科**；补齐学生隔离、请求账本与编号纠错；完成四科配对试跑并回收盲评 | 30 题全四科 0 错误校验通过；真实 `is_mock: false` 报告落盘；双人盲评回收并定型裁判策略 |
+| **Stage 3：题库规模化与防污染治理** | `v0.8` | 进行中（S3.1 工具已完成） | 建设统计与跨切分防污染脚本；规模化生产 **300 公开 + 100 私有**题库并完成双人复核 | `dataset_stats.py` 达标（数 40%/物 40%/化 10%/算 10%）；`check_contamination.py` 零泄露 |
+| **Stage 4：正式裁判校准与 v1.0 发榜** | `v1.0` | 工具就绪 / 待验收 | 50+ 样本双专家盲评达标 + 异家族独立裁判；完成 6+ 主流模型基线与提示词消融；发布榜单 | Spearman $\rho \ge 0.80$、塌缩准确率 $\ge 92\%$、3 次重跑波动 $\le \pm 1.5\%$；打 `v1.0.0` Tag |
+| **Stage 5：多模态与社区生态** | `v2.0` | 规划中 | 引入原生图文多模态理科题、高阶大学专业课与社区评测提交流水线 | 多模态 Schema v2、在线提交规范发布 |
 
 ---
 
 ## 3. 分阶段详细任务（WBS）
 
-### Stage 1：质量收口与可迭代底座（v0.2）
+### Stage 1：质量收口与可迭代底座（v0.2 · 已完成）
 > 对应 Codex 执行指令：[CODEX_PROMPT.md](../CODEX_PROMPT.md) 中的 **Prompt A（Sol）**、**Prompt B1（Astra）** 与 **Prompt B2（Sol）**。
 
 - **S1.1 历史低优项清零（Prompt A · `Sol`）**
@@ -63,7 +63,7 @@
 
 **进度 · 2026-12-13**　[真实评测改进计划](EVALUATION_IMPROVEMENT_PLAN.md)中的前三项已通过离线验收。第四阶段完成四科 24 对真实裁判试验，逐字组与自适应组分别通过 12、11 条。自适应组未达到推广门槛。已导出两份独立盲评表，等待复核与分歧裁定，暂不扩大 S2.2 的评测规模。
 
-- **S2.1 扩充全四科开发集（20 → 30 题）**
+- **S2.1 扩充全四科开发集（20 → 30 题 · 已完成）**
   - 新增 **5 道高难化学题**（`chemistry`：化学平衡/热力学、动力学速率方程、电化学、酸碱滴定/缓冲、配位或有机机理推断）与 **5 道高难计算机算法题**（`cs`：动态规划、图论最短路/流、贪心与交换论证、分治/摊还分析、数论/概率算法），覆盖中英双语（每科 3 中 2 英）与 AP / Olympiad / Undergrad 三档，每题至少 2 条独立解法路径且逐题严格验算。
   - 核查 `dataset_validation.py` 与 `spoiler_detector.py` 对化学表达式与算法复杂度记号（如 $O(n\log n)$）的兼容性。
 - **S2.2 真实模型首次完整 6 轮流水线试跑（Pilot Run）**
@@ -75,7 +75,7 @@
 ### Stage 3：题库规模化与防污染治理（v0.8）
 > 对应 Codex 执行指令：[CODEX_PROMPT.md](../CODEX_PROMPT.md) 中的 **Prompt D**。
 
-- **S3.1 题库统计与防污染工具链**
+- **S3.1 题库统计与防污染工具链（已完成）**
   - 新增 `scripts/dataset_stats.py`：输出按 `subject`、`difficulty`、`language`、路径数、Checkpoint 均值与误区覆盖度的统计报表，并对照 v1.0 目标配比给出缺口提示。
   - 新增 `scripts/check_contamination.py`：比对公开集与私有集的跨切分 5-gram Jaccard 相似度与规范化文本 SHA-256 指纹，阻断近似重复或泄露（严禁向日志或输出打印私有题干原文）。
 - **S3.2 规模化标注与双盲复核（30 → 300 公开 + 100 私有）**

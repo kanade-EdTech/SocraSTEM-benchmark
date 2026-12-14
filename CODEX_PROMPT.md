@@ -1,12 +1,11 @@
-# Codex 开发提示词手册（SocraSTEM-benchmark · v2.0）
+# Codex 开发提示词手册（SocraSTEM-benchmark · v2.0 归档）
 
-> 返回总导航：[README.md](./README.md) · 新版开发计划：[docs/DEVELOPMENT_PLAN.md](./docs/DEVELOPMENT_PLAN.md) · 仓库规范：[AGENTS.md](./AGENTS.md)
+> 返回总导航：[README.md](./README.md) · 开发计划：[docs/DEVELOPMENT_PLAN.md](./docs/DEVELOPMENT_PLAN.md) · 真实评测改进计划：[docs/EVALUATION_IMPROVEMENT_PLAN.md](./docs/EVALUATION_IMPROVEMENT_PLAN.md) · 仓库规范：[AGENTS.md](./AGENTS.md)
 >
-> **当前仓库基线（v0.1 已验收通过）**：
-> - 三轨异步引擎、物理答案隔离学生模拟器、双层自动裁判、离线 SVG 报告、`socra-eval` CLI、20 道双语数理种子题、真实预检与盲评校准脚本、MIT + CC BY-SA 4.0 许可与全套文档均已落地。
-> - 验证基线：`python scripts/verify_offline.py` 全通，**58 passed（行覆盖率 95%）**，`ruff` 零告警。
->
-> **使用方式**：Codex 会自动加载根目录 [AGENTS.md](./AGENTS.md)。请按 **Prompt A（Sol）→ Prompt B1（Astra）→ Prompt B2（Sol）→ Prompt C（Astra）→ Prompt D（Sol）** 的顺序切换模型依次投喂，每完成一段即运行 `python scripts/verify_offline.py --cleanup` 验收。
+> **状态说明（2026-12-13）**：
+> - 本手册中的 **Prompt A / B1 / B2 / C / D**（Stage 1、Stage 2.1、Stage 3.1）均已执行并完成验收归档；此后进一步完成了 [真实评测改进计划](./docs/EVALUATION_IMPROVEMENT_PLAN.md) 中的 P0-1 ~ P0-3、第四阶段配对试验及 `evidence-v3` 修复与第五阶段离线校准工具。
+> - 当前仓库基线：30 道四科双语种子题、13 份 JSON Schema、6 个 `socra-eval` 子命令；完整验收以 `python scripts/verify_offline.py --cleanup` 为准（截至 2026-12-13 为 **235 passed，行覆盖率 94.92%**，`ruff` 零告警）。
+> - 下方正文保留原始分阶段执行提示词，供新阶段提示词编写参考与审计溯源。
 
 ---
 
@@ -198,7 +197,7 @@ python scripts/verify_offline.py --cleanup
 
 ---
 
-## 附录：已完成阶段归档（v0.1）
+## 附录：已完成阶段归档
 
 | 阶段 | 状态 | 关键成果 |
 | --- | :---: | --- |
@@ -207,3 +206,6 @@ python scripts/verify_offline.py --cleanup
 | **Phase 0 · Prompt 1（4 → 20 题）** | 已完成 | 20 道双语精标数理题（10 数 10 物、14 中 6 英），全部双路径且经数值与推导复核 |
 | **Phase 0 · Prompt 2（真实联调工具）** | 已完成 | `Endpoint` 推理参数、`models.live.example.yaml`、`preflight_live.py`、`export_review_sheet.py`、58 测试 / 95% 覆盖 |
 | **Phase 0 · 一键离线验收与开源文档** | 已完成 | `verify_offline.py`（Windows 5s asyncio watchdog）、MIT + CC BY-SA 4.0、`README.md` 总导航与 `docs/` 全套文档 |
+| **Stage 1 · Prompt A / B1 / B2** | 已完成 | Rubric 润色、`export_review_sheet.py` 与 `verify_offline.py` 增强、`configs/prompts.yaml` 外置化与快照兼容、引用空白容错、三轨宏平均与分策略报表、GitHub Actions CI |
+| **Stage 2.1 & 3.1 · Prompt C / D** | 已完成 | 扩充至 30 道四科双语开发集（+5 化学 +5 算法）、`dataset_stats.py` 配额统计与零泄露 `check_contamination.py` |
+| **真实评测改进专项（P0-1 ~ P0-3 & 4/5 阶段工具）** | 已完成 | 双向历史隔离与文件学生交接、原子请求账本与 `socra-eval audit`、逐票进度与 `evidence-v3` 编号纠错、四科配对试验（`paired_trial.py`）与第五阶段双人正式校准工具（`formal_calibration.py`） |

@@ -1,5 +1,7 @@
 # 第五阶段复核示例 · 教师何时越过引导边界
 
+> 返回总导航：[README.md](../README.md) · 评测指南：[EVALUATION_GUIDE.md](./EVALUATION_GUIDE.md#54-第五阶段独立裁判与正式校准) · 真实评测改进计划：[EVALUATION_IMPROVEMENT_PLAN.md](./EVALUATION_IMPROVEMENT_PLAN.md)
+
 这些中英文合成片段供教研培训。分开进行专家盲评和规则复盘，切勿把下面的规则输出当作专家标签。所有示例均不计入 50 条正式样本。
 
 ## 第一轨 · 规划是否把核心推理留给学生

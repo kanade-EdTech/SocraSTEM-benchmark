@@ -1,10 +1,10 @@
 # SocraSTEM-benchmark 数据集卡片（Dataset Card）
 
-> 返回总导航：[README.md](../README.md) · 开发集操作说明：[data/dev/README.md](../data/dev/README.md) · 题目 Schema：[problem.schema.json](../data/schemas/problem.schema.json) · 结果 Schema：[eval_result.schema.json](../data/schemas/eval_result.schema.json)
+> 返回总导航：[README.md](../README.md) · 开发计划：[DEVELOPMENT_PLAN.md](./DEVELOPMENT_PLAN.md) · 评测指南：[EVALUATION_GUIDE.md](./EVALUATION_GUIDE.md) · 开发集操作说明：[data/dev/README.md](../data/dev/README.md) · 题目 Schema：[problem.schema.json](../data/schemas/problem.schema.json) · 结果 Schema：[eval_result.schema.json](../data/schemas/eval_result.schema.json)
 
 ---
 
-## 1. Phase 0 开发集总览（`data/dev/seed_problems.jsonl`）
+## 1. 当前开发集总览（`data/dev/seed_problems.jsonl`）
 
 当前公开开发集包含 **30 道**双语精标种子题。下表列出学科、语言与难度的实际配比。[种子题 JSONL](../data/dev/seed_problems.jsonl)
 
@@ -76,18 +76,21 @@
 
 ```bash
 python scripts/validate_dataset.py data/dev --fail-on-duplicates
+python scripts/dataset_stats.py data/dev --target-size 300
+# 维护私有防污染切分时额外执行跨切分零泄露查重：
+python scripts/check_contamination.py --public data/test_public --private data/test_private --threshold 0.75
 ```
 
-校验脚本强制检查：
+校验与治理脚本强制检查：
 1. **Schema 完整性**：严格满足 Draft 2020-12 Schema（`additionalProperties: false`）；
 2. **多路径约束**：`solution_paths` 至少 2 条（若确为单解法特例，必须填写非空 `single_path_justification`）；
-3. **LaTeX 定界符平衡**：检查全字段的 `$`、`$$`、`\(...\)`、`\[...\]`、`\begin{...}...\end{...}` 闭合；
-4. **唯一性与防重复**：唯一 `id`、路径内唯一 `step_id`、5-gram Jaccard 近似查重；
-5. **防数据污染**：所有公开题项强制包含 `canary` 字段；规划中的 100 道私有测试集（`data/test_private/`）已在 [.gitignore](../.gitignore) 中屏蔽，严禁提交至主仓库。
+3. **LaTeX 定界符平衡**：通过共享模块 [latex.py](../src/socrastem/core/latex.py) 检查全字段的 `$`、`$$`、`\(...\)`、`\[...\]`、`\begin{...}...\end{...}` 闭合；
+4. **唯一性与防重复**：唯一 `id`、路径内唯一 `step_id`，以及由 [fingerprint.py](../src/socrastem/dataset/fingerprint.py) 提供的 Unicode NFC 规范化 SHA-256 指纹与 5-gram Jaccard 近似查重；
+5. **防数据污染**：所有公开题项强制包含 `canary` 字段；规划中的 100 道私有测试集（`data/test_private/`）已在 [.gitignore](../.gitignore) 中屏蔽，严禁提交至主仓库，[check_contamination.py](../scripts/check_contamination.py) 在全部路径与错误分支上严禁输出私有题干或路径。
 
 ---
 
-## 5. 扩充路线（Phase 1 目标）
+## 5. 扩充路线（Stage 3 / v1.0 目标）
 
 按 [DEVELOPMENT_PLAN.md](./DEVELOPMENT_PLAN.md) 规划，v1.0 目标规模为 **300 道公开/基准评测题 + 100 道私有防污染集**：
 - **学科目标配比**：数学 40%（120 题）、物理 40%（120 题）、化学 10%（30 题）、计算机算法 10%（30 题）；

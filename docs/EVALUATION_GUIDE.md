@@ -1,6 +1,6 @@
 # SocraSTEM-benchmark 评测与校准操作指南
 
-> 返回总导航：[README.md](../README.md) · 系统架构：[ARCHITECTURE.md](./ARCHITECTURE.md) · 数据集卡片：[DATASET_CARD.md](./DATASET_CARD.md)
+> 返回总导航：[README.md](../README.md) · 系统架构：[ARCHITECTURE.md](./ARCHITECTURE.md) · 数据集卡片：[DATASET_CARD.md](./DATASET_CARD.md) · 开发计划：[DEVELOPMENT_PLAN.md](./DEVELOPMENT_PLAN.md) · 改进计划：[EVALUATION_IMPROVEMENT_PLAN.md](./EVALUATION_IMPROVEMENT_PLAN.md) · 盲评判例：[CALIBRATION_CASES.md](./CALIBRATION_CASES.md)
 
 本指南覆盖从环境安装、一键离线验收、真实模型（含推理模型与本地 vLLM）接入，到人工盲评抽样与裁判一致性校准的完整操作流程。
 
@@ -86,9 +86,11 @@ socra-eval run \
 | `--tracks` | `track1,track2,track3` | 逗号分隔的轨道列表 |
 | `--personas` | `novice,intermediate,advanced` | 逗号分隔的学生画像列表 |
 | `--personas-config` | 同级 `personas.yaml` | 当 `--config` 位于外部路径时，显式指定画像配置 |
+| `--prompts-config` | 同级 `prompts.yaml` 或内置默认 | 显式指定完整 Jinja2 提示词模板 YAML |
 | `--scripts-config` | 同级 `adversarial_scripts.yaml` | 当 `--config` 位于外部路径时，显式指定对抗剧本配置 |
+| `--request-limit` | `None`（不限） | 该输出目录的累计 HTTP 请求上限（与 `judge` 共享账本） |
 | `--mock` | `False` | 离线确定性 Mock 模式 |
-| `--resume` / `--no-resume` | `--resume` | 默认按五元组样本键跳过已完成记录；`--no-resume` 清空重建 |
+| `--resume` / `--no-resume` | `--resume` | 默认按五元组样本键跳过已完成记录；`--no-resume` 清空重建（保留请求账本） |
 
 ### 3.3 双层自动裁判：`socra-eval judge`
 ```bash
@@ -110,8 +112,21 @@ socra-eval judge --input runs/smoke_test --mock
 总榜同时显示 **Macro track score** 和 **Sample mean score**。前者对实际出现的轨道均分等权求平均，后者对所有样本求平均。总榜先按轨道宏平均降序，同分时依次按样本均值降序和模型 ID 排列。**Track 3 adversarial strategy breakdown** 按模型和实际出现的策略列出均分与塌缩率。
 ```bash
 socra-eval report --input runs/smoke_test --format markdown,html
+# 可选：--output runs/review_copy（输出到尚不存在的新目录，不改动原报告）
 ```
 - 校验 `trajectories.jsonl` 与 `judged.jsonl` 主键集合完全一致后，输出 `report.md` 与离线自包含 SVG 的 `report.html`。
+
+### 3.5 只读账本对账：`socra-eval audit`
+```bash
+socra-eval audit --input runs/live_pilot
+```
+- 不发起网络请求、不修改原目录；输出按请求 ID 去重后的调用/用量/缺失统计与 `judge_progress` 摘要（详见 [控制请求额度和核对用量](#控制请求额度和核对用量)）。
+
+### 3.6 外置学生回复提交：`socra-eval student-reply`
+```bash
+socra-eval student-reply "runs/live_pilot/student_exchange/<request_id>/request.json"
+```
+- 校验同目录 UTF-8 `reply.txt` 的摘要与控制字符并原子发布 `response.json`（详见 [4.4 用文件对接独立学生](#44-用文件对接独立学生如-luna)）。
 
 ---
 
@@ -317,6 +332,7 @@ python scripts/formal_calibration.py --paired runs/paired_20261213 --output runs
 | `judge_config.json` | `judge` | 裁判配置、思考设置、引用策略、模板摘要、规则版本和尝试上限 |
 | `judge_progress.jsonl` | `judge` | 逐票保存尝试次数、状态、失败类别、有效投票和累计用量，详见 [judge_progress.schema.json](../data/schemas/judge_progress.schema.json) |
 | `requests.jsonl`、`request_events.jsonl`、`.ledger/state.json` | 真实请求 | 预留、执行结果与累计请求上限 |
+| `student_exchange/`、`student_events.jsonl` | `run`（隔离/文件学生） | 外置文件学生逐轮交接包与历史过滤/隔离诊断日志（不泄露原文） |
 | `judged.jsonl` | `judge` | 含 `spoiler_check` 与 `judge_result` 的完整评测记录（符合 [eval_result.schema.json](../data/schemas/eval_result.schema.json)） |
 | `report.md` / `report.html` | `report` | 综合榜单、分轨/分科/分画像/分维度汇总、Track 3 塌缩曲线与典型好/坏案例 |
 | `.lock` | 全部写命令 | 进程互斥锁文件，防止并发写入同一运行目录 |

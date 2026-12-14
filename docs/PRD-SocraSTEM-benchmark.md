@@ -1,8 +1,9 @@
 # SocraSTEM-benchmark 产品需求文档（PRD）
 
+> 返回总导航：[README.md](../README.md) · 开发计划：[DEVELOPMENT_PLAN.md](./DEVELOPMENT_PLAN.md) · 系统架构：[ARCHITECTURE.md](./ARCHITECTURE.md) · 评测指南：[EVALUATION_GUIDE.md](./EVALUATION_GUIDE.md) · 数据集卡片：[DATASET_CARD.md](./DATASET_CARD.md)  
 > **项目名称**：`SocraSTEM-benchmark`（基准简称：**SocraSTEM**）  
 > **中文副标题**：高难度理科苏格拉底式问题拆解与动态脚手架评测基准  
-> **文档版本**：v0.2（已定名并收敛三轨评分口径，可用于 Phase 0 研发启动）
+> **文档版本**：v0.2（核心产品规范基线；阶段执行进展详见 [DEVELOPMENT_PLAN.md](./DEVELOPMENT_PLAN.md) 与 [EVALUATION_IMPROVEMENT_PLAN.md](./EVALUATION_IMPROVEMENT_PLAN.md)）
 
 ---
 

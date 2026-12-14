@@ -6,7 +6,9 @@ This file provides persistent engineering conventions and non-negotiable domain 
 
 Before designing or modifying code, always read:
 1. `docs/PRD-SocraSTEM-benchmark.md` — product requirements, 3-track evaluation paradigm, and scoring/penalty formulas.
-2. `docs/DEVELOPMENT_PLAN.md` — target directory layout, JSON Schema specs, module responsibilities, and acceptance criteria.
+2. `docs/DEVELOPMENT_PLAN.md` — stage roadmap, exit criteria, and quality targets.
+3. `docs/ARCHITECTURE.md` — current module map (`src/socrastem/`), 13 JSON Schemas, and domain invariant locations.
+4. `docs/EVALUATION_IMPROVEMENT_PLAN.md` — live-run reliability decisions (isolation, request ledger, judge recovery, paired trial & formal calibration).
 
 ## 2. Project Identifiers & Stack
 
@@ -59,15 +61,16 @@ Any PR or implementation violating these invariants is considered broken:
 
 ## 5. Standard Verification Commands
 
-For the full offline check, run `python scripts/verify_offline.py` with the project's Python environment. It checks Windows asyncio startup before taking any run lock, prints each command, and writes the Mock reports to a fresh directory.
+For the full offline check, run `python scripts/verify_offline.py --cleanup` with the project's Python environment. It checks Windows asyncio startup before taking any run lock, prints each command, runs dataset validation, `ruff`, `pytest --cov`, and end-to-end Mock reports in a fresh directory (cleaning up the Mock output when `--cleanup` is passed).
 
 Run these checks before declaring any milestone complete:
 
 ```bash
-python scripts/validate_dataset.py data/dev
+python scripts/validate_dataset.py data/dev --fail-on-duplicates
 ruff check src tests scripts
 pytest --cov=socrastem --cov-report=term-missing
 socra-eval run --config configs/models.yaml --dataset data/dev --mock --output runs/smoke_test
 socra-eval judge --input runs/smoke_test --mock
+socra-eval audit --input runs/smoke_test
 socra-eval report --input runs/smoke_test --format markdown,html
 ```

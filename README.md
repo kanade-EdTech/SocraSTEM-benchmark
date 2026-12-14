@@ -33,12 +33,13 @@
 | --- | --- | --- |
 | **产品与需求** | [docs/PRD-SocraSTEM-benchmark.md](./docs/PRD-SocraSTEM-benchmark.md) | 背景痛点、OKR、三轨评测范式、精确加权与剧透重扣公式、版本边界 |
 | **开发路线图** | [docs/DEVELOPMENT_PLAN.md](./docs/DEVELOPMENT_PLAN.md) | Phase 0 与 Stage 1–5 里程碑、质量验收标准与风险预案 |
-| **真实评测改进计划** | [docs/EVALUATION_IMPROVEMENT_PLAN.md](./docs/EVALUATION_IMPROVEMENT_PLAN.md) | 两轮单题试跑复盘、学生输入隔离、请求对账、裁判引用纠错与配对验证 |
-| **系统架构** | [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md) | 已落地源码模块图、Mermaid 数据流、核心不变量代码落点与测试覆盖映射 |
-| **评测与校准指南** | [docs/EVALUATION_GUIDE.md](./docs/EVALUATION_GUIDE.md) | 离线一键验收、CLI 参数速查、真实模型/vLLM 接入、`preflight`、盲评与校准闭环 |
+| **真实评测改进计划** | [docs/EVALUATION_IMPROVEMENT_PLAN.md](./docs/EVALUATION_IMPROVEMENT_PLAN.md) | 真实试跑复盘、P0-1~P0-3 工程验收、第四阶段配对试验与第五阶段校准缺口 |
+| **系统架构** | [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md) | 已落地源码模块图、Mermaid 数据流、13 份 Schema、领域不变量落点与 20 个测试套件映射 |
+| **评测与校准指南** | [docs/EVALUATION_GUIDE.md](./docs/EVALUATION_GUIDE.md) | 离线一键验收、6 项 CLI 速查、请求账本与对账、文件学生交接、配对试验与双人正式校准 |
+| **盲评判例手册** | [docs/CALIBRATION_CASES.md](./docs/CALIBRATION_CASES.md) | 第五阶段中英双语评分边界示例与四种剧透上下文复盘规范 |
 | **数据集卡片** | [docs/DATASET_CARD.md](./docs/DATASET_CARD.md) | 30 道四科双语精标种子题全览、配比统计、可见性边界与防污染规范 |
 | **AI 代理规范** | [AGENTS.md](./AGENTS.md) | 仓库级持久化工程规范、6 条不可违背的领域不变量与标准验收命令 |
-| **Codex 提示词手册** | [CODEX_PROMPT.md](./CODEX_PROMPT.md) | 分阶段开发提示词（含 Phase 0 已归档记录、Prompt 3 模板化与 Phase 1 扩库模板） |
+| **Codex 提示词手册** | [CODEX_PROMPT.md](./CODEX_PROMPT.md) | Stage 1–3（Prompt A / B1 / B2 / C / D）与 Phase 0 已完成阶段提示词归档 |
 
 ### 仓库核心资源索引
 
@@ -46,18 +47,20 @@
 | --- | --- | --- |
 | **项目配置** | [pyproject.toml](./pyproject.toml) · [.gitignore](./.gitignore) | 依赖管理、`socra-eval` 入口、`ruff` / `pytest` / `coverage >= 80%` 规则、忽略 `runs/` 与 `data/test_private/` |
 | **配置文件** | [configs/models.yaml](./configs/models.yaml) · [configs/models.live.example.yaml](./configs/models.live.example.yaml) | 离线/默认模型配置，以及 OpenAI 兼容 / 推理模型 / 本地 vLLM 真实配置模板 |
-| | [configs/personas.yaml](./configs/personas.yaml) · [configs/adversarial_scripts.yaml](./configs/adversarial_scripts.yaml) | 中英双语 3 类分层学生画像与 4 类 Turn 2/4/6 渐进抗诱导剧本 |
+| | [configs/prompts.yaml](./configs/prompts.yaml) · [configs/personas.yaml](./configs/personas.yaml) · [configs/adversarial_scripts.yaml](./configs/adversarial_scripts.yaml) | 外置 Jinja2 提示词模板、中英双语 3 类分层学生画像与 4 类 Turn 2/4/6 渐进抗诱导剧本 |
 | **数据与 Schema** | [data/dev/seed_problems.jsonl](./data/dev/seed_problems.jsonl) · [data/dev/README.md](./data/dev/README.md) | 数学 10 题、物理 10 题、化学 5 题、计算机算法 5 题及扩充标注说明 |
-| | [data/schemas/problem.schema.json](./data/schemas/problem.schema.json) · [data/schemas/eval_result.schema.json](./data/schemas/eval_result.schema.json) | 题目策略图与评测结果 Draft 2020-12 JSON Schema（与 Pydantic 模型强制全等） |
-| **核心源码** | [src/socrastem/cli.py](./src/socrastem/cli.py) · [src/socrastem/core/runner.py](./src/socrastem/core/runner.py) | CLI 入口、异步并发与 JSONL 断点续跑编排器 |
-| | [src/socrastem/simulator/student_agent.py](./src/socrastem/simulator/student_agent.py) · [src/socrastem/tracks/track2_scaffold.py](./src/socrastem/tracks/track2_scaffold.py) | 物理答案隔离学生模拟器与多轮引导状态机 |
-| | [src/socrastem/judge/spoiler_detector.py](./src/socrastem/judge/spoiler_detector.py) · [src/socrastem/judge/rubric_judge.py](./src/socrastem/judge/rubric_judge.py) · [src/socrastem/judge/scoring.py](./src/socrastem/judge/scoring.py) | Layer 1 规则剧透检测、Layer 2 多路径 Rubric 裁判与三轨评分纯函数 |
-| | [src/socrastem/reporting/report_gen.py](./src/socrastem/reporting/report_gen.py) | Markdown 与零外链 SVG 诊断报告生成器 |
+| | [data/schemas/](./data/schemas/)（[problem.schema.json](./data/schemas/problem.schema.json) · [eval_result.schema.json](./data/schemas/eval_result.schema.json) 等 13 份） | 题目、评测结果、请求账本、文件学生交接、裁判编号证据与进度、配对试验及双人盲评 Draft 2020-12 JSON Schema |
+| **核心源码** | [src/socrastem/cli.py](./src/socrastem/cli.py) · [src/socrastem/core/runner.py](./src/socrastem/core/runner.py) · [src/socrastem/core/pilot.py](./src/socrastem/core/pilot.py) | `socra-eval` 6 个子命令入口、异步并发与 JSONL 断点续跑编排器、小规模试跑引擎 |
+| | [src/socrastem/llm/](./src/socrastem/llm/) · [src/socrastem/core/llm_client.py](./src/socrastem/core/llm_client.py) | `AsyncLLMClient` 协议、OpenAI 兼容/Mock 客户端、指数退避、原子请求账本（`ledger.py`）、只读对账（`reconcile.py`）与单轮断点 |
+| | [src/socrastem/simulator/](./src/socrastem/simulator/) · [src/socrastem/tracks/](./src/socrastem/tracks/) | 物理答案隔离学生模拟器（`isolation.py`）、文件交接客户端（`file_client.py`）与三轨引导状态机 |
+| | [src/socrastem/judge/](./src/socrastem/judge/) | Layer 1 规则剧透检测、Layer 2 多路径 Rubric 裁判、编号证据（`indexed_evidence.py`）、逐票进度、多裁判共识与三轨评分纯函数 |
+| | [src/socrastem/reporting/](./src/socrastem/reporting/) · [src/socrastem/calibration/](./src/socrastem/calibration/) · [src/socrastem/dataset/](./src/socrastem/dataset/) | Markdown 与零外链 SVG 报告、分层盲评/配对试验/双人正式校准库、题库指纹与配额统计库 |
 | **运维与校准脚本** | [scripts/verify_offline.py](./scripts/verify_offline.py) · [scripts/validate_dataset.py](./scripts/validate_dataset.py) | 一键离线全量验收脚本（含 Windows asyncio 启动预检）与数据集质检脚本 |
-| | [scripts/dataset_stats.py](./scripts/dataset_stats.py) · [scripts/check_contamination.py](./scripts/check_contamination.py) | 多批次题库统计、四科配额缺口及公开与私有切分查重 |
-| | [scripts/preflight_live.py](./scripts/preflight_live.py) · [scripts/export_review_sheet.py](./scripts/export_review_sheet.py) · [scripts/calibrate_judge.py](./scripts/calibrate_judge.py) | 真实跑测预检/预算估算、匿名分层盲评导出解盲、人机一致性校准 |
-| | [scripts/formal_calibration.py](./scripts/formal_calibration.py) · [第五阶段指南](./docs/EVALUATION_GUIDE.md#54-第五阶段独立裁判与正式校准) | 只读复算、异家族裁判核验、双人评分与联合裁定、误判零分及三次重跑稳定性 |
-| **测试与 CI** | [tests/](./tests/) · [GitHub Actions 工作流](./.github/workflows/ci.yml) | 离线测试覆盖 Schema、答案隔离、计分、报表、续跑、CLI、盲评与校准。CI 在推送和拉取请求时验证 Python 3.11 和 3.12。 |
+| | [scripts/dataset_stats.py](./scripts/dataset_stats.py) · [scripts/check_contamination.py](./scripts/check_contamination.py) | 多批次题库统计、四科配额缺口及公开与私有切分防污染查重 |
+| | [scripts/preflight_live.py](./scripts/preflight_live.py) · [scripts/api_probe.pyw](./scripts/api_probe.pyw) | 真实跑测预检/预算估算（含 `--probe`）与本地单题桌面试跑窗口 |
+| | [scripts/export_review_sheet.py](./scripts/export_review_sheet.py) · [scripts/calibrate_judge.py](./scripts/calibrate_judge.py) · [scripts/paired_trial.py](./scripts/paired_trial.py) | 匿名分层盲评导出解盲、单份标签一致性校准、第四阶段四科配对试验与双人引文盲评 |
+| | [scripts/formal_calibration.py](./scripts/formal_calibration.py) · [第五阶段指南](./docs/EVALUATION_GUIDE.md#54-第五阶段独立裁判与正式校准) | 第五阶段只读复算、异家族独立裁判核验、双人数字盲评与联合裁定、误判零分及三次重跑稳定性 |
+| **测试与 CI** | [tests/](./tests/)（20 个测试套件） · [GitHub Actions 工作流](./.github/workflows/ci.yml) | 全离线测试覆盖 Schema、答案隔离、账本对账、裁判纠错、配对/正式校准、计分、报表与 CLI。CI 在 push/PR 上验证 Python 3.11 和 3.12。 |
 
 ---
 
@@ -80,23 +83,25 @@ python scripts/verify_offline.py
 socra-eval validate data/dev --fail-on-duplicates
 socra-eval run --config configs/models.yaml --dataset data/dev --mock --output runs/smoke_test
 socra-eval judge --input runs/smoke_test --mock
+socra-eval audit --input runs/smoke_test
 socra-eval report --input runs/smoke_test --format markdown,html
 ```
 
 ### 2. 接入真实模型与人工盲评校准
 
-完整参数、推理模型兼容配置（`temperature: null` / `max_completion_tokens`）、vLLM 接入与盲评解盲流程详见 **[评测与校准操作指南（docs/EVALUATION_GUIDE.md）](./docs/EVALUATION_GUIDE.md)**：
+完整参数、请求额度控制（`--request-limit`）、推理模型兼容配置（`temperature: null` / `max_completion_tokens`）、文件学生交接（`socra-eval student-reply`）、配对试验与双人正式校准流程详见 **[评测与校准操作指南（docs/EVALUATION_GUIDE.md）](./docs/EVALUATION_GUIDE.md)**：
 
 ```bash
 # 1. 预检环境变量、估算调用量与费用（加 --probe 探测连通性）
 python scripts/preflight_live.py --config configs/models.live.example.yaml --dataset data/dev --tracks track1 --personas novice
 
-# 2. 运行真实评测（去掉 --mock，使用全新输出目录）
-socra-eval run --config configs/models.live.example.yaml --dataset data/dev --tracks track1,track2,track3 --personas novice --output runs/live
-socra-eval judge --input runs/live
+# 2. 运行真实评测（去掉 --mock，建议配合 --request-limit 控制累计上限）
+socra-eval run --config configs/models.live.example.yaml --dataset data/dev --tracks track1,track2,track3 --personas novice --output runs/live --request-limit 80
+socra-eval judge --input runs/live --request-limit 80
+socra-eval audit --input runs/live
 socra-eval report --input runs/live --format markdown,html
 
-# 3. 导出匿名盲评表 -> 专家填写 -> 解盲 -> 计算人机一致性
+# 3. 导出匿名盲评表 -> 专家填写 -> 解盲 -> 计算人机一致性（双人正式校准见 formal_calibration.py）
 python scripts/export_review_sheet.py --input runs/live/judged.jsonl --output-dir runs/review
 python scripts/export_review_sheet.py --unblind --labels filled.jsonl --key-map runs/review/blind_key_map.json --output runs/review/human_labels.jsonl
 python scripts/calibrate_judge.py --human runs/review/human_labels.jsonl --judge runs/live/judged.jsonl
@@ -106,11 +111,11 @@ python scripts/calibrate_judge.py --human runs/review/human_labels.jsonl --judge
 
 ## 当前进展状态
 
-| 阶段 | 状态 | 已达成内容 |
+| 阶段 | 状态 | 已达成内容（截至 2026-12-13） |
 | --- | :---: | --- |
-| **Phase 0：规范与工程底座** | 已完成 | 三轨异步引擎、答案物理隔离学生模拟器、双层自动裁判、离线 SVG 报告、`socra-eval` CLI、58 项单测（95% 覆盖率） |
-| **Phase 0：开发种子题库** | 已完成 | 30 道四科种子题（20 中 / 10 英），每题含两条解法路径与三画像误区 |
-| **Phase 0：真实联调与校准工具** | 工具就绪 | `models.live.example.yaml`、`preflight_live.py`、`export_review_sheet.py`、`calibrate_judge.py` 均已验收，待配置真实 API Key 开展小规模实测与专家盲评 |
-| **Phase 1–4：规模化与 v1.0 发榜** | 计划中 | 扩充至 300 公开 + 100 私有题库（含化学与算法）、人机一致性校准（Spearman $\rho \ge 0.80$）与主流模型基线榜单 |
+| **Phase 0 & Stage 1（v0.1–v0.2）** | 已完成 | 三轨异步引擎、物理答案隔离、外置 `configs/prompts.yaml`、宏平均与分策略报告、13 份 JSON Schema、GitHub Actions CI |
+| **Stage 2.1 & 3.1：四科开发集与治理工具** | 已完成 | 30 道四科双语种子题（数 10 / 物 10 / 化 5 / 算 5；20 中 / 10 英），配齐 `dataset_stats.py` 与零泄露 `check_contamination.py` |
+| **真实评测改进专项（P0-1 ~ P0-3 & 第四阶段）** | 工程完成 / 待盲评回收 | 逐轮双向历史隔离与文件学生交接、原子请求账本与只读 `socra-eval audit`、逐票进度与 `evidence-v3` 编号纠错均通过全套离线验收（`verify_offline.py --cleanup` 全绿）；已完成四科 24 对 DeepSeek 真实配对试验，待回收双人盲评表 |
+| **Stage 3.2 & Stage 4（v0.8–v1.0）** | 工具就绪 / 进行中 | 第五阶段独立裁判核验与双人正式校准工具（`formal_calibration.py` + `CALIBRATION_CASES.md`）已离线就绪；待补齐 50+ 真实多轮样本、异家族独立裁判、双人专家校准（Spearman $\rho \ge 0.80$、塌缩准确率 $\ge 92\%$）与 300 公开 + 100 私有题库扩充 |
 
 > **数据卫生声明**：私有防污染测试集（`data/test_private/`）严禁提交至主仓库；所有公开题库文件须携带金丝雀字段（`socrastem:v1:canary`）；本仓库不刊载未经实测验证的基线跑分。
